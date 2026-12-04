@@ -1,0 +1,47 @@
+quantity,phase1_report,recreated,match
+games rows,94948.0,94948.0,True
+games columns,47.0,47.0,True
+reviews rows,1048148.0,1048148.0,True
+CS2 positive+negative,8615921.0,8615921.0,True
+CS2 num_reviews_total,8632939.0,8632939.0,True
+duplicate names,756.0,756.0,True
+score_rank NaN / user_score 0,94909.0,94909.0,True
+metacritic_score = 0,91372.0,91372.0,True
+pct_pos_recent = -1,87727.0,87727.0,True
+num_reviews_total = -1,39575.0,39575.0,True
+"estimated_owners = ""0 - 0""",13656.0,13656.0,True
+playtime_at_review NaN,178857.0,178857.0,True
+rebuilt num_reviews_total,28523.0,28523.0,True
+median pct_pos_total,81.0,81.0,True
+games after cleaning,81292.0,81292.0,True
+reviews after cleaning,1048145.0,1048145.0,True
+num_games_owned 0 -> NaN,545273.0,545273.0,True
+price IQR fence,21.99,21.990000000000002,True
+price IQR flagged,4133.0,4133.0,True
+price z flagged,792.0,792.0,True
+peak_ccu IQR flagged,18940.0,18940.0,True
+peak_ccu z flagged,67.0,67.0,True
+"log reviews IQR fence (~4,531)",4531.0,4531.0,True
+log reviews IQR flagged,2323.0,2323.0,True
+playtime capped games,6.0,6.0,True
+free games,6955.0,6955.0,True
+price >= 200,8.0,8.0,True
+votes_funny overflow,10.0,10.0,True
+contextual outliers,7.0,7.0,True
+recent releases,3360.0,3360.0,True
+recent success rate %,0.86,0.86,True
+price cap (p99),44.99,44.99,True
+successful,12221.0,12221.0,True
+unsuccessful,69071.0,69071.0,True
+success % 2020,15.1,15.1,True
+success % 2025,0.9,0.9,True
+reviews of our games,710388.0,710388.0,True
+games with no review sample,10619.0,10619.0,True
+skew before,155.14,155.14,True
+skew after,0.92,0.92,True
+Stardew min-max,0.333,0.333,True
+Stardew z-score,0.924,0.924,True
+distinct genres,34.0,34.0,True
+prepared rows,81292.0,81292.0,True
+prepared columns,184.0,197.0,False
+"""0 - 0"" in author cleaned file",8418.0,8418.0,True
