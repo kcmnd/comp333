@@ -1,0 +1,3468 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · API Usage Billing
+ ▝▝   ▝▝   ~/comp333
+
+
+❯ Read docs/course_project_requirements.pdf, docs/phase1_report.pdf, and        
+  explore the repository to understand our project.                             
+                                                                                
+  We need to implement the complete Phase Two data science pipeline following   
+  the course requirements.                                                      
+                                                                                
+  We have already completed data integration and preparation in Phase One.      
+  Review our existing implementation in src/steam_success/, evaluate our        
+  decisions, and identify anything you would improve. Reuse existing code where 
+  appropriate (don't reuse from */gemini/*). Do not modify the Phase One        
+  implementation.                                                               
+                                                                                
+  Organize your implementation by stage, execute and validate each stage, and   
+  automatically measure and record the F1 score at the baseline and after each  
+  data preparation step, as specified in the requirements. Use the existing     
+  fixed test split and evaluation functions.                                    
+                                                                                
+  Explain your decisions, justify your recommendations, and document your       
+  experimental findings.                                                        
+                                                                                
+  All new project files must be placed under a claude/ subdirectory within      
+  their respective directories:                                                 
+  - src/steam_success/claude/                                                   
+  - notebooks/claude/                                                           
+  - results/claude/                                                             
+  - data/processed/claude/                                                      
+                                                                                
+  Do not modify existing shared files.                                          
+
+● I'll start by exploring the repository structure and reading the requirement
+  documents.
+
+  Read 1 file, listed 1 directory, ran 6 shell commands (ctrl+o to expand)
+
+● Still exploring: I've read both PDFs and the Phase One code, and next I'm
+  checking the Python environment and the prepared data before I design the
+  Phase Two stages.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The environment is set up with sklearn 1.9 and no LightGBM or XGBoost, and I'm
+  leaving pyproject.toml alone. Next I'm running exploratory checks, starting
+  with how strongly review counts predict the label, since that's the main
+  leakage risk. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Review counts predict the label well (F1 ≈ 0.73 alone) but don't determine it,
+  since they vary about 100× within one owner bin, so they work as a popularity
+  signal. I'm running quick model probes on the raw and Phase One tables next. 
+  · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Background command "Quick baseline probes with HGB, RF, LR models" completed
+  (exit code 0)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● HistGradientBoosting reaches F1 ≈ 0.766 on the raw numeric columns, close to
+  Phase One's 0.775, and precision runs well above recall, so threshold tuning
+  will matter. I'm looking for more cleaning problems in the raw data next. 
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Background command "Wait for baseline probe to finish" failed with exit code
+  144
+
+● Some rows are editions or bundles that reuse the parent game's review counts,
+  and others show zero reviews despite thousands of recommendations, which Phase
+  One would wrongly mark as "no reviews". I'm measuring how often each case
+  occurs. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Exact matches at 50+ reviews are mostly coincidences, so I need a stricter
+  rule to catch edition duplicates. Before coding, I'm checking whether the
+  Zenodo reviews postdate the Kaggle snapshot, since aggregating later reviews
+  would leak future data into the features. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 41% of the Zenodo reviews postdate the owner-label snapshot, so I'll limit the
+  aggregates to pre-snapshot reviews; Zenodo also caps each game at 100
+  reviews, which makes rv_count a capped sample size. Next I'm writing the
+  shared utilities for the stage modules. · summary
+
+● Bash(mkdir -p src/steam_success/claude notebooks/claude results/claude
+      data/processed/claude prompts/claude && ls -la results/claude
+      prompts/claude && cat > data/pro…)
+  ⎿  prompts/claude:
+     total 8
+     drwxr-xr-x 2 kc kc 4096 Dec 12 02:42 .
+     … +11 lines (ctrl+o to expand)
+  ⎿  Created data/processed/claude/.gitignore +2
+      1 +# Local caches (re-created automatically by steam_success.claude
+        +.common)                                                        
+      2 +cache/                                                          
+
+● Write(src/steam_success/claude/__init__.py)
+  ⎿  Wrote 27 lines to src/steam_success/claude/__init__.py
+       1 """Phase Two pipeline (Claude track).
+       2 
+       3 One module per stage, each runnable on its own and all orchestra
+         ted by
+       4 ``run_all``::
+       5 
+       6     uv run python -m steam_success.claude.run_all            # e
+         very stage, ~10-15 min
+       7     uv run python -m steam_success.claude.run_all --fast     # s
+         kips the slow LR/RF refits
+     … +20 lines (ctrl+o to expand)
+
+● Write(src/steam_success/claude/common.py)
+  ⎿  Wrote 298 lines to src/steam_success/claude/common.py
+       1 """Shared helpers for the Claude Phase Two pipeline.
+       2 
+       3 * paths for the Claude outputs (``results/claude``, ``data/proce
+         ssed/claude``)
+       4 * a cached copy of the raw Kaggle table (parsing the list column
+         s takes ~10 s)
+       5 * the fixed model zoo used for the improvement table
+       6 * a train-only cross-validation helper that refits a *featurizer
+         * inside every fold
+       7 * the scoring log that every stage appends to (``results/claude/
+     … +292 lines (~12 KB) (ctrl+o to expand)
+
+● Write(src/steam_success/claude/stage0_baseline.py)
+  ⎿  Wrote 59 lines to src/steam_success/claude/stage0_baseline.py
+       1 """Stage 0 -- Baseline: a model trained on the collected data BE
+         FORE any preparation.
+       2 
+       3 What "before any preparation" means here (decision, see results/
+         claude/REPORT.md):
+       4 
+       5 * rows   -- every row of the raw Kaggle file whose label can be 
+         computed by the naive
+       6             rule owners_low >= 50,000. The 13,656 ``"0 - 0"`` ro
+         ws therefore enter the
+     … +53 lines (ctrl+o to expand)
+
+● Now stage 1, cleaning. I'll rebuild Phase One's cleaning as cumulative
+  sub-steps so each decision gets its own measured effect, then add my fixes the
+  same way.
+
+● Write(src/steam_success/claude/stage1_cleaning.py)
+  ⎿  Wrote 207 lines to src/steam_success/claude/stage1_cleaning.py
+       1 """Stage 1 -- Cleaning.
+       2 
+       3 Re-uses the Phase One functions ``prep.clean_games`` / ``prep.tr
+         eat_outliers`` /
+       4 ``prep.clean_reviews`` unchanged, and adds Claude's fixes as sep
+         arate, individually
+       5 measured sub-steps (cumulative, in this order):
+       6 
+       7   1a  drop rows whose label is missing (``"0 - 0"`` owners)     
+                [Phase One]
+     … +200 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The "recover review counts" fix matched 11,248 games, far more than the 728 I
+  counted earlier with a different rule. I need to check this before trusting
+  it.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The 2,870 adult-only games have review totals but zero positive/negative
+  splits, so the reviews_recovered flag will let the model tell them apart. Next
+  I'm fitting the transformation step on training rows only. · summary
+
+● Write(src/steam_success/claude/stage2_transformation.py)
+  ⎿  Wrote 268 lines to src/steam_success/claude/stage2_transformation.py
+       1 """Stage 2 -- Transformation (on top of the chosen cleaning stat
+         e).
+       2 
+       3 Phase One transformed the whole table at once (scalers, winsoriz
+         ing quantiles, top-k
+       4 categories and developer/publisher frequencies were computed on 
+         train + test rows),
+       5 produced 3-4 copies of most numeric columns (raw, _w, log_, mm_,
+          z_, dec_) and
+       6 label-encoded developer/publisher with arbitrary integer codes. 
+     … +263 lines (~13 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Features build cleanly and are fitted on train only. Before writing stages 3–5
+  I'll run the main model (HGB) over every sub-step: 5-fold CV on train plus
+  the test score, to see the effects.
+  Ran 1 shell command (ctrl+o to expand)
+
+● For HGB, transformation drives most of the CV F1 gain (0.767 to 0.787), while
+  cleaning is neutral except for 1h, which costs about 0.004 and gets rejected
+  on that CV evidence. Next up is feature selection inside each CV fold. 
+  · summary
+
+● Write(src/steam_success/claude/stage3_feature_selection.py)
+  ⎿  Wrote 133 lines to
+     src/steam_success/claude/stage3_feature_selection.py
+       1 """Stage 3 -- Feature selection (on top of the chosen transforma
+         tion state).
+       2 
+       3 Two-stage selection, learned from training rows only:
+       4 
+       5 1. filter   -- drop constant / quasi-constant columns (top value
+          >= 99.9% of rows), exact
+       6                duplicates, and one of every pair with |Spearman 
+         rho| >= 0.95 (the one with
+       7                the weaker univariate signal |AUC - 0.5| is dropp
+     … +127 lines (~6 KB) (ctrl+o to expand)
+
+❯ i need you to stop between stages and let me know what you did.               
+
+● I'll stop here so you can review. Stages 0–2 are written and measured. I've
+  also drafted stage 3 (feature selection) but haven't run it; I'll wait for
+  your go-ahead before running it or anything later.
+
+  Stage 0 — Baseline
+
+  File: stage0_baseline.py
+
+  - Data: the raw Kaggle file with no preparation, using its 23 numeric/boolean
+    columns. The 13,656 rows with "0 - 0" owners are kept and labelled 0, as a
+    naive first pass would do. Removing them is a cleaning decision, so its
+    effect is measured in stage 1.
+  - Reviews file: not joined here. It has one row per review, so it can only be
+    joined after aggregation, which happens in stage 2.
+  - Models: three fixed models are used at every step:
+    - HistGradientBoosting (HGB), the main model; it handles missing values
+      natively.
+    - Logistic regression (LR), which shows the effect of scaling.
+    - Random forest (RF).
+  - Evaluation: the fixed test split and evaluate.scores. A check confirms the
+    test labels are identical to Phase One's.
+
+  Stage 1 — Cleaning
+
+  File: stage1_cleaning.py
+
+  It reuses prep.clean_games, treat_outliers and clean_reviews without changing
+  them. Each sub-step is measured on its own, and test rows are never dropped.
+  Problems I found in Phase One and fixed:
+
+  - 1d – hidden review counts: 2,870 labelled games have positive = negative = 0
+    but up to 124k total reviews, mostly adult-only titles. Phase One marks
+    them no_reviews = 1. I rebuild the counts and add a reviews_recovered flag.
+  - 1e – test data in the outlier step: the winsorized *_w copies use
+    1st/99th-percentile caps computed on all rows, including the test split. I
+    remove them; stage 2 redoes this using training rows only.
+  - 1f – playtime zeros: playtime = 0 for 90% of games means "no data", not zero
+    hours. I set it to missing and add a has_playtime flag.
+  - 1g – editions: edition and bundle copies (e.g. Rainbow Six Siege ×4) carry
+    the parent game's reviews but their own small owner counts. I flag them;
+    only 70 rows are affected.
+  - 1h – rejected: I tested excluding training rows labelled 0 that have ≥ 2,000
+    reviews. CV F1 dropped by 0.004, so I'm not keeping it. The test set
+    contains rows like these, and the model needs to learn them.
+  - Checked and fine: Phase One's two whole-table statistics (required_age mode
+    = 0 and median pct_pos = 81) come out the same when computed on training
+    rows only.
+
+  Stage 2 — Transformation
+
+  File: stage2_transformation.py
+
+  Anything learned from data is now learned from training rows only:
+  winsorizing, z-scores, which categories and tags get columns, and
+  developer/publisher frequencies. Phase One computed these on the whole table.
+  Other changes:
+
+  - One version per numeric column instead of Phase One's raw, _w, log_, mm_, z_
+    and dec_ copies.
+  - Developer/publisher codes: Phase One's integer codes are arbitrary. I
+    replaced them with frequencies plus a "developer track record" (out-of-fold
+    target encoding: the success rate of other training games by the same
+    developer or publisher).
+  - Reviews after the snapshot: 41% of the Zenodo reviews were written after the
+    2025‑03‑13 snapshot the labels come from. I only aggregate reviews from on
+    or before that date. Also, Zenodo keeps at most 100 reviews per game, so
+    rv_count is a sample size, not a measure of popularity.
+  - New features: tag vote totals (Phase One dropped the votes), counts of
+    languages, screenshots, movies and packages, description length, reviews per
+    year, a Wilson score on positive reviews, the Metacritic score, and whether
+    the developer self-published.
+
+  Results so far
+
+  HGB, F1 on the successful class, decision threshold 0.5:
+
+  ┌─────────────────────────────────┬──────────────────────┬─────────┐
+  │              Step               │ CV F1 (train, ±1 SE) │ Test F1 │
+  ├─────────────────────────────────┼──────────────────────┼─────────┤
+  │ Baseline (raw)                  │ 0.767 ± 0.004        │ 0.766   │
+  ├─────────────────────────────────┼──────────────────────┼─────────┤
+  │ Phase One cleaning (1a–1c)      │ 0.767 ± 0.002        │ 0.765   │
+  ├─────────────────────────────────┼──────────────────────┼─────────┤
+  │ Claude cleaning (1d–1g)         │ 0.767 ± 0.003        │ 0.765   │
+  ├─────────────────────────────────┼──────────────────────┼─────────┤
+  │ Phase One prepared table, as-is │ 0.780 ± 0.004        │ 0.775   │
+  ├─────────────────────────────────┼──────────────────────┼─────────┤
+  │ Claude transformation (2a–2f)   │ 0.787 ± 0.004        │ 0.788   │
+  └─────────────────────────────────┴──────────────────────┴─────────┘
+
+  - Cleaning doesn't change F1 for HGB. Every cleaning sub-step is within about
+    one standard error. Its value is correctness: no test data inside the
+    outlier step, and no rows with missing labels. I expect it to matter more
+    for LR.
+  - Transformation is where the gain is, about +0.02. Most of it comes from the
+    category/tag encodings (+0.011) and the new features (+0.005).
+  - Every keep/reject decision was made on training-only CV. The test set was
+    only used for reporting.
+  - Not saved yet: these numbers come from a scratch run. LR and RF haven't been
+    run, and nothing has been written to results/claude/ yet. The full run
+    (run_all) will save everything.
+
+  Next stages
+
+  1. Stage 3 – feature selection: a filter (near-constant and highly correlated
+     columns) plus a permutation-importance ranking. The number of features kept
+     is chosen by CV, with the selection redone inside each fold.
+  2. Stage 4 – modeling: compare models, tune the main one, and pick the
+     decision threshold that maximizes F1 on CV predictions. Recall (≈ 0.72) is
+     well below precision (≈ 0.87), so a lower threshold should help.
+  3. Stage 5 – testing: confidence intervals, a shuffled-label check, leakage
+     checks, error analysis, and a variant without review-count features (review
+     counts may stand in for the owner estimates the label comes from).
+  4. Then: the notebook, the report and saved prompts.
+
+  Decision for you, later: the direct LLM prediction can be run through the
+  Anthropic API key in this environment. That costs money, so I'll ask before
+  running it.
+
+  Should I continue with stage 3?
+
+❯ do not run the direct LLM prediction, i'll do that later. walk me through a   
+  little more about your plan for stage 3 and why you chose to do it this way.  
+
+  Ran 1 shell command, wrote 2 memories (ctrl+o to expand)
+
+● Understood: I won't run the direct LLM prediction. At most I'll prepare the
+  inputs and the scoring code so your predictions can be scored on the same test
+  set. I've noted both that and your stop-between-stages request for future
+  sessions.
+
+  Correction to my last report
+
+  In my scratch run, stage 2 was built on top of sub-step 1h, the one I
+  rejected. So the 0.787 / 0.788 transformation figures include an exclusion I'm
+  not keeping. Before running stage 3 I'll rebuild stage 2 on top of 1g. I
+  expect a difference within noise, but the saved results will use the correct
+  cleaning state.
+
+  Stage 3 plan: feature selection
+
+  Where we start
+
+  Stage 2 produces 194 features, and some carry little or duplicate information:
+  - Redundant: log_positive, log_negative and log_num_reviews_total say almost
+    the same thing.
+  - Near-constant: price_extreme and rare genres like genre_360_video.
+    n_editions becomes constant once it's winsorized.
+  - Sparse: about 120 tag/category/genre columns, mostly zeros.
+
+  What I expect: for gradient boosting, removing features rarely raises F1 much,
+  since trees already ignore useless columns. The realistic gain is the same F1
+  from a much smaller, easier-to-explain model. LR is more likely to benefit.
+  If selection lowers F1, the table will show it.
+
+  Step 1: filter out obvious junk
+
+  - Near-constant columns (one value in ≥ 99.9% of rows) carry almost no
+    information and give unstable splits.
+  - Highly correlated pairs (|Spearman| ≥ 0.95): keep the one with the stronger
+    single-feature signal and drop the other.
+    - I use Spearman because it measures rank order, so a column and its log
+      version count as the same.
+    - This step has to come first. In step 2, two near-copies share the
+      importance between them, so both look weak and both could be cut even
+      though one of them matters.
+
+  Every dropped column is logged with its reason.
+
+  Step 2: rank the rest by permutation importance
+
+  Fit HGB on 75% of the training rows. On the other 25%, shuffle one feature at
+  a time and measure how much average precision drops. Features whose shuffling
+  hurts most rank highest.
+
+  Why this method and not the alternatives:
+  - Tree importances: HGB doesn't provide them. Random forest's impurity
+    importance favours continuous, many-valued features over binary flags, and
+    most of our columns are flags.
+  - One-feature-at-a-time tests (chi², mutual information): these miss
+    interactions (e.g. price only matters for some genres) and can't see
+    redundancy, which is exactly how trees use features.
+  - L1 logistic regression: it picks features for a linear model, not for our
+    main model.
+  - Recursive or sequential elimination: too expensive with 194 features under
+    5-fold CV.
+  - Why average precision and not F1: F1 at a 0.5 threshold jumps around when a
+    few predictions cross the line. Average precision is smoother and still
+    focuses on the successful class.
+
+  Step 3: choose how many to keep (k), using CV redone inside each fold
+
+  I try k = 10, 15, 20, 30, 40, 60, 80, 120, or all.
+  - The trap: if I rank features on the whole training split and then
+    cross-validate over k, the validation rows already helped choose the
+    features. CV then looks better than reality. Ambroise & McLachlan (2002)
+    showed this bias.
+  - What I do instead: in each of the 5 folds, the filter and ranking are
+    recomputed from that fold's training rows only, and every k is scored on the
+    held-out fold. The ranking is computed once per fold and reused for every
+    k, so this costs about 5 rankings plus 45 model fits, a few minutes in
+    total.
+  - Picking k (the 1-standard-error rule): I take the smallest k whose CV F1 is
+    within one standard error of the best. Our CV standard error is about
+    0.003–0.004, so differences smaller than that are noise. Among scores that
+    are effectively tied, the simpler model is the safer choice.
+
+  Step 4: final fit and the improvement-table row
+
+  I rerun the filter and ranking on the full training split and keep the top k.
+  Then I refit the same three fixed models and score the test set once. The
+  "feature selection" row is the cumulative result (cleaning, then
+  transformation, then selection) compared with the baseline, for each model.
+
+  Saved to results/claude/:
+  - CV F1 for each k
+  - the filter report
+  - the importance ranking
+  - the final feature list
+
+  Choices you may want to change
+
+  1. One feature set for all models. k and the ranking come from HGB, and LR and
+     RF reuse them. That keeps the comparison controlled but may not suit LR.
+     The alternative is a separate selection per model (e.g. L1 for LR), which
+     is more work and makes the table harder to read.
+  2. Review-count features stay in. Owner estimates are partly derived from
+     review counts, so these features may be close to the label itself. But
+     that's a question of what the task allows, not a statistical selection
+     decision. My plan is to test a variant without them in stage 5. If you'd
+     rather make it a stage 3 decision, I can add it here as a domain-based
+     selection step with its own measured effect.
+  3. Thresholds. 0.999 for near-constant and 0.95 for correlation are
+     conventional defaults, not tuned values. I'll mention that in the write-up.
+
+  If this plan works for you, I'll rebuild stage 2 on top of 1g, run stage 3,
+  and report back before stage 4.
+
+❯ okay continue with the correction and stage 3 as proposed. yes use the same   
+  feature set across all three models and the proposed filtering thresholds.    
+  but, i want to investigate the impact of popularity-related features during   
+  feature selection rather than waiting till stage 5. compare three feature     
+  sets:                                                                         
+                                                                                
+  1. all eligible features                                                      
+  2. excluding review counts and all features dereived from review volume       
+  3. also exclude peak concurrent players and other direct indicators of        
+  popularity                                                                    
+                                                                                
+  apply the feature selection procedure independently to each variant. explain  
+  which features you excluded and why and compare their performance using       
+  training-set cross validation. make sure to use the same cross-validation     
+  splits across all three variants so the comparison is fair. if you can't      
+  verify how ownership estimates are calculated, explicitly state that it's     
+  unverified.                                                                   
+                                                                                
+  i want to understand how much of our predictive performance comes from game   
+  characteristics verses existing popularity. also verify whether our specific  
+  dataset's ownership etsimates are dervied from review counts before asserting 
+  that they are. report back with your findings before continuing to stage 4.   
+
+● I'll start with the correction, then work out the feature groups and look for
+  documentation on how the owner estimates are produced.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Fetch(https://www.kaggle.com/datasets/artermiloff/steam-games-dataset)
+  ⎿  Received 10KB (200 OK)
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● The label comes from SteamSpy's API, which supplies the owner estimates,
+  review counts, peak players, playtime and tags. I'm looking up how SteamSpy
+  calculates owners, then running the three feature-set variants. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Web Search("SteamSpy owners estimate methodology after 2018 privacy change how
+            owners are calculated")
+  ⎿  Did 1 search in 33s
+
+● Fetch(https://steamspy.com/about)
+  ⎿  Received 36.6KB (200 OK)
+
+● Fetch(https://medium.com/steam-spy/whats-going-on-with-steam-spy-deed5d699233)
+  ⎿  Received 0 bytes (403 Forbidden)
+
+● Fetch(https://www.engadget.com/2018-04-27-steam-spy-returns-with-less-accurate
+       -game-stats.html)
+  ⎿  Received 59.8KB (200 OK)
+
+● Fetch(https://www.gamedeveloper.com/business/steam-spy-isn-t-dead-but-it-s-not
+       -back-at-100-yet)
+  ⎿  Received 525.5KB (200 OK)
+
+● The label source is confirmed. I'm now listing every feature the
+  transformation step produces so I can assign each one to a group.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Every one of the 194 features is now assigned to a group. Next I'm writing the
+  stage runners (so stages 0–2 are saved properly, built on 1g) and the
+  three-variant selection with shared CV folds.
+
+● Update(src/steam_success/claude/stage1_cleaning.py)
+  ⎿  Added 5 lines
+      118              "1d_recover_reviews", "1e_drop_leaky_winsor", "1f_
+           playtime_nan",
+      119              "1g_edition_flags", "1h_exclude_inconsistent"]
+      120  PHASE_ONE_LAST = "1c_p1_outliers"
+      121 +# Chosen cleaning state (decided on training-split CV, see res
+          +ults/claude/stage1_cleaning.csv):                             
+      122 +# 1d-1g are kept (CV change within 1 SE; kept because they fix
+          + real data errors / leakage),                                 
+      123 +# 1h is REJECTED (CV F1 fell by ~0.004 > 1 SE: the test set co
+          +ntains such tuples too, so the                                
+      124 +# model must learn them; removing them from fitting only remov
+          +es signal).                                                   
+      125 +CHOSEN = "1g_edition_flags"                                   
+      126  
+      127  
+      128  def _finish(name: str, g: pd.DataFrame, notes: str, fit_mask_f
+           n=None) -> C.StageData:
+
+● Update(src/steam_success/claude/stage2_transformation.py)
+  ⎿  Added 1 line
+      32  from steam_success.claude import common as C
+      33  from steam_success.claude import stage1_cleaning as S1
+      34  
+      35 +CHOSEN = "2f_target_encoding"  # all sub-steps kept; decided on
+         + training-split CV                                             
+      36  SUBSTEPS = ["2a_dates", "2b_reviews_join", "2c_log_scale", "2d_
+          encodings", "2e_new_features", "2f_target_encoding"]
+      37  
+      38  # count-like columns that get log1p (Phase One LOG_COLS + new c
+          ounts)
+
+● Update(src/steam_success/claude/stage2_transformation.py)
+  ⎿  Added 1 line, removed 1 line
+      259  
+      260  if __name__ == "__main__":
+      261      raw = C.load_raw_games()
+      262 -    cs = S1.build_all(raw)["1h_exclude_inconsistent"]         
+      262 +    cs = S1.build_all(raw)[S1.CHOSEN]                         
+      263      states = build_all(cs, raw)
+      264      d = states["2f_target_encoding"]
+      265      f = d.make_featurizer()
+
+● Write(src/steam_success/claude/stage3_feature_selection.py)
+  ⎿  Added 179 lines, removed 47 lines
+       1  """Stage 3 -- Feature selection (on top of the chosen transform
+          ation state).
+       2  
+       3 -Two-stage selection, learned from training rows only:          
+       3 +Selection procedure (learned from training rows only, identical
+         + for every variant):                                           
+       4  
+       5 -1. filter   -- drop constant / quasi-constant columns (top valu
+         -e >= 99.9% of rows), exact                                     
+       6 -               duplicates, and one of every pair with |Spearman
+         - rho| >= 0.95 (the one with                                    
+       7 -               the weaker univariate signal |AUC - 0.5| is drop
+         -ped).                                                          
+       8 -2. embedded -- rank the remaining features by permutation impor
+         -tance (average precision) of                                   
+       9 -               the main model, fitted on 75% of the rows and pe
+         -rmuted on the other 25%.                                       
+      10 -3. k        -- keep the top-k. k is chosen by 5-fold CV on the 
+         -training split with the whole                                  
+      11 -               selection (filter + ranking) re-learned inside e
+         -ach fold (no selection bias), using                            
+      12 -               the 1-SE rule: the smallest k whose CV F1 is wit
+         -hin one standard error of the best.                            
+       5 +1. filter   -- drop quasi-constant columns (one value in >= 99.
+         +9% of rows), then one of every                                 
+       6 +               pair with |Spearman rho| >= 0.95 (the one with t
+         +he weaker univariate signal                                    
+       7 +               |AUC - 0.5| is dropped; strongest-first greedy).
+       8 +2. ranking  -- permutation importance (average precision) of th
+         +e main model (HGB), fitted on                                  
+       9 +               75% of the rows and permuted on the other 25%.  
+      10 +3. k        -- top-k, k from K_GRID, chosen by 5-fold CV on the
+         + training split with steps 1-2                                 
+      11 +               re-learned inside every fold, using the 1-SE rul
+         +e (smallest k whose CV F1 is                                   
+      12 +               within one standard error of the best k).       
+      13 +                                                               
+      14 +Popularity variants (the user's question: how much of the perfo
+         +rmance is *game                                                
+      15 +characteristics* and how much is *existing popularity*?). The p
+         +rocedure above is applied                                      
+      16 +independently to each variant, on the SAME five CV folds:      
+      17 +                                                               
+      18 +  A_all              every eligible feature                    
+      19 +  B_no_review_volume A minus review counts and everything deriv
+         +ed from review volume                                          
+      20 +  C_no_popularity    B minus peak concurrent players and other 
+         +direct measures of player                                      
+      21 +                     activity / audience size (SteamSpy playtim
+         +e, tag votes, ...)                                             
+      22 +                                                               
+      23 +plus one sensitivity check (not a main variant):               
+      24 +                                                               
+      25 +  D_store_page_only  C minus every remaining review-derived fea
+         +ture (sentiment, reviewer                                      
+      26 +                     composition) and Metacritic -> only what a
+         + store page shows before launch                                
+      27  """
+      28  
+      29  from __future__ import annotations
+     ...
+       36  
+       37  from steam_success.claude import common as C
+       38  
+       25 -K_GRID = [10, 15, 20, 30, 40, 60, 80, 120, None]  # None = all
+          - features after the filter                                    
+       39 +K_GRID = [10, 15, 20, 30, 40, 60, 80, 120, None]  # None = all
+          + features left after the filter                               
+       40  QUASI_CONSTANT = 0.999
+       41  CORR_MAX = 0.95
+       42  
+       43 +# ------------------------------------------------------------
+          +--------------                                                
+       44 +# Feature groups (names are the columns produced by stage2.Tra
+          +nsformFeaturizer)                                             
+       45 +# ------------------------------------------------------------
+          +--------------                                                
+       46  
+       47 +# Review counts and anything computed from review volume.     
+       48 +REVIEW_VOLUME = {                                             
+       49 +    "log_positive": "SteamSpy positive-review count (same API 
+          +response as estimated_owners)",                               
+       50 +    "log_negative": "SteamSpy negative-review count (same API 
+          +response as estimated_owners)",                               
+       51 +    "log_num_reviews_total": "total review count (store page)"
+          +,                                                             
+       52 +    "log_num_reviews_recent": "review count, last 30 days (sto
+          +re page)",                                                    
+       53 +    "log_recommendations": "Steam store 'recommendations.total
+          +' = number of user reviews",                                  
+       54 +    "no_reviews": "flag: positive + negative == 0",           
+       55 +    "reviews_recovered": "flag built from review counts (pos =
+          + neg = 0 but total > 0)",                                     
+       56 +    "log_reviews_per_year": "num_reviews_total / years since r
+          +elease",                                                      
+       57 +    "recs_per_review": "ratio of two review counts",          
+       58 +    "pos_ratio_wilson": "Wilson lower bound of % positive: dep
+          +ends on the number of reviews",                               
+       59 +    "log_rv_count": "number of sampled Zenodo reviews (capped 
+          +at 100)",                                                     
+       60 +    "has_review_sample": "flag: at least one Zenodo review",  
+       61 +    "rv_n_languages": "distinct languages among sampled review
+          +s (grows with review count)",                                 
+       62 +}                                                             
+       63 +                                                              
+       64 +# Other direct indicators of popularity / player activity (rem
+          +oved in C on top of B).                                       
+       65 +POPULARITY = {                                                
+       66 +    "log_peak_ccu": "peak concurrent players (SteamSpy, same r
+          +esponse as estimated_owners)",                                
+       67 +    "log_average_playtime_forever": "SteamSpy playtime: measur
+          +ed from sampled players",                                     
+       68 +    "log_average_playtime_2weeks": "SteamSpy playtime: measure
+          +d from sampled players",                                      
+       69 +    "log_median_playtime_forever": "SteamSpy playtime: measure
+          +d from sampled players",                                      
+       70 +    "log_median_playtime_2weeks": "SteamSpy playtime: measured
+          + from sampled players",                                       
+       71 +    "has_playtime": "flag: SteamSpy has playtime data (only ~1
+          +0% of games; needs enough players)",                          
+       72 +    "log_tag_votes_total": "number of user votes on store tags
+          + (scales with the user base)",                                
+       73 +    "log_tag_votes_max": "votes on the most-voted tag (scales 
+          +with the user base)",                                         
+       74 +    "n_tags": "number of user-applied tags (capped at 20; more
+          + users -> more tags)",                                        
+       75 +    "rv_mean_votes_up": "mean 'helpful' votes on sampled revie
+          +ws (audience size)",                                          
+       76 +    "rv_mean_playtime_at_review": "reviewers' playtime (player
+          + activity)",                                                  
+       77 +    "rv_median_playtime_forever": "reviewers' playtime (player
+          + activity)",                                                  
+       78 +}                                                             
+       79 +                                                              
+       80 +# Remaining review-derived features (kept in A-C, removed only
+          + in the D sensitivity check).                                 
+       81 +REVIEW_OTHER = {                                              
+       82 +    "pct_pos_total": "% positive reviews (sentiment, not volum
+          +e)",                                                          
+       83 +    "rv_pct_up": "% positive among sampled reviews",          
+       84 +    "rv_mean_weighted_vote_score": "Steam helpfulness score (s
+          +entiment/quality)",                                           
+       85 +    "rv_pct_steam_purchase": "reviewer composition",          
+       86 +    "rv_pct_received_for_free": "reviewer composition",       
+       87 +    "rv_pct_early_access": "reviewer composition",            
+       88 +    "has_metacritic": "critic coverage (borderline: prominent 
+          +games get reviewed)",                                         
+       89 +    "metacritic_score": "critic score",                       
+       90 +}                                                             
+       91 +                                                              
+       92 +VARIANTS = {                                                  
+       93 +    "A_all": set(),                                           
+       94 +    "B_no_review_volume": set(REVIEW_VOLUME),                 
+       95 +    "C_no_popularity": set(REVIEW_VOLUME) | set(POPULARITY),  
+       96 +}                                                             
+       97 +SENSITIVITY = {"D_store_page_only": set(REVIEW_VOLUME) | set(P
+          +OPULARITY) | set(REVIEW_OTHER)}                               
+       98 +VARIANT_DESCRIPTIONS = {                                      
+       99 +    "A_all": "all eligible features",                         
+      100 +    "B_no_review_volume": "A minus review counts and features 
+          +derived from review volume",                                  
+      101 +    "C_no_popularity": "B minus peak CCU, playtime, tag votes 
+          +and other direct popularity indicators",                      
+      102 +    "D_store_page_only": "sensitivity: C minus all remaining r
+          +eview-derived features and Metacritic",                       
+      103 +}                                                             
+      104 +                                                              
+      105 +                                                              
+      106 +def group_table(columns) -> pd.DataFrame:                     
+      107 +    """One row per feature: group, reason, and which variants 
+          +keep it."""                                                   
+      108 +    rows = []                                                 
+      109 +    for c in columns:                                         
+      110 +        if c in REVIEW_VOLUME:                                
+      111 +            grp, why = "review_volume", REVIEW_VOLUME[c]      
+      112 +        elif c in POPULARITY:                                 
+      113 +            grp, why = "popularity", POPULARITY[c]            
+      114 +        elif c in REVIEW_OTHER:                               
+      115 +            grp, why = "review_other", REVIEW_OTHER[c]        
+      116 +        else:                                                 
+      117 +            grp, why = "characteristic", ""                   
+      118 +        row = {"feature": c, "group": grp, "reason": why}     
+      119 +        for v, excl in {**VARIANTS, **SENSITIVITY}.items():   
+      120 +            row[v] = c not in excl                            
+      121 +        rows.append(row)                                      
+      122 +    return pd.DataFrame(rows)                                 
+      123 +                                                              
+      124 +                                                              
+      125 +def check_groups(columns) -> None:                            
+      126 +    """Every named group member must exist (catches renamed fe
+          +atures)."""                                                   
+      127 +    missing = (set(REVIEW_VOLUME) | set(POPULARITY) | set(REVI
+          +EW_OTHER)) - set(columns)                                     
+      128 +    assert not missing, f"group members not produced by the fe
+          +aturizer: {sorted(missing)}"                                  
+      129 +                                                              
+      130 +                                                              
+      131 +# ------------------------------------------------------------
+          +--------------                                                
+      132 +# Selection machinery                                         
+      133 +# ------------------------------------------------------------
+          +--------------                                                
+      134 +                                                              
+      135  def filter_features(X: pd.DataFrame, y) -> tuple[list[str], pd
+           .DataFrame]:
+      136      """Returns (kept columns, report of dropped columns with t
+           he reason)."""
+      137      dropped = []
+     ...
+      141      keep = [c for c in X.columns if c not in {d[0] for d in dr
+           opped}]
+      142      Xk = X[keep]
+      143      signal = pd.Series({c: abs(roc_auc_score(y, Xk[c].fillna(X
+           k[c].median())) - 0.5) for c in keep})
+       39 -    corr = Xk.rank().corr().abs()  # Spearman = Pearson on ran
+          -ks (NaN-safe pairwise)                                        
+      144 +    corr = Xk.rank().corr().abs()  # Spearman = Pearson on ran
+          +ks (pairwise complete)                                        
+      145      removed: set[str] = set()
+      146      for c in signal.sort_values(ascending=False).index:  # str
+           ongest first survives
+      147          if c in removed:
+      148              continue
+       44 -        partners = corr.index[(corr[c] >= CORR_MAX) & (corr.in
+          -dex != c)]                                                    
+       45 -        for p in partners:                                    
+      149 +        for p in corr.index[(corr[c] >= CORR_MAX) & (corr.inde
+          +x != c)]:                                                     
+      150              if p not in removed:
+      151                  removed.add(p)
+      152                  dropped.append((p, f"|rho|={corr.loc[c, p]:.3f
+           } with {c}", c))
+     ...
+      163      return pd.Series(pi.importances_mean, index=X.columns).sor
+           t_values(ascending=False)
+      164  
+      165  
+      166 +def select(X: pd.DataFrame, y, k: int | None) -> dict:        
+      167 +    kept, report = filter_features(X, y)                      
+      168 +    ranking = rank_features(X[kept], y)                       
+      169 +    cols = list(ranking.index[:k]) if k else list(ranking.inde
+          +x)                                                            
+      170 +    return {"selected": cols, "filter_report": report, "rankin
+          +g": ranking}                                                  
+      171 +                                                              
+      172 +                                                              
+      173  class SelectingFeaturizer(C.Featurizer):
+       63 -    """Base featurizer -> filter -> permutation ranking -> top
+          --k (all learned in fit_transform)."""                         
+      174 +    """Base featurizer -> drop excluded columns -> filter -> r
+          +anking -> top-k (learned in fit)."""                          
+      175  
+       65 -    def __init__(self, base_factory, k: int | None):          
+       66 -        self.base_factory, self.k = base_factory, k           
+      176 +    def __init__(self, base_factory, k: int | None, exclude: s
+          +et[str] = frozenset()):                                       
+      177 +        self.base_factory, self.k, self.exclude = base_factory
+          +, k, set(exclude)                                             
+      178  
+      179      def fit_transform(self, df, y):
+      180          self.base = self.base_factory()
+      181          X = self.base.fit_transform(df, y)
+       71 -        kept, self.filter_report = filter_features(X, y)      
+       72 -        self.ranking = rank_features(X[kept], y)              
+       73 -        self.selected = list(self.ranking.index[: self.k]) if 
+          -self.k else list(self.ranking.index)                          
+      182 +        X = X[[c for c in X.columns if c not in self.exclude]]
+      183 +        res = select(X, y, self.k)                            
+      184 +        self.selected, self.filter_report, self.ranking = res[
+          +"selected"], res["filter_report"], res["ranking"]             
+      185          return X[self.selected]
+      186  
+      187      def transform(self, df):
+     ...
+      189  
+      190  
+      191  class FixedSubsetFeaturizer(C.Featurizer):
+       81 -    """Base featurizer restricted to a fixed, already-selected
+          - column list (used in stage 4)."""                            
+      192 +    """Base featurizer restricted to an already-selected colum
+          +n list (used in stage 4)."""                                  
+      193  
+      194      def __init__(self, base_factory, cols: list[str]):
+      195          self.base_factory, self.cols = base_factory, list(cols
+           )
+     ...
+      202          return self.base.transform(df)[self.cols]
+      203  
+      204  
+       94 -def choose_k(state: C.StageData, k_grid=K_GRID, model_name: st
+          -r = C.MAIN_MODEL) -> tuple[int | None, pd.DataFrame]:         
+       95 -    """CV over k with selection re-learned in every fold; rank
+          -ing computed once per fold."""                                
+      205 +def choose_k_variants(state: C.StageData, variants: dict[str, 
+          +set[str]], k_grid=K_GRID,                                     
+      206 +                      model_name: str = C.MAIN_MODEL) -> tuple
+          +[pd.DataFrame, dict]:                                         
+      207 +    """CV over (variant, k) with the SAME five folds for every
+          + variant.                                                     
+      208 +                                                              
+      209 +    In every fold the base featurizer is fitted once on the fo
+          +ld's training rows; then, per                                 
+      210 +    variant, the excluded columns are removed and the filter +
+          + ranking are re-learned on the                                
+      211 +    fold's training rows only. Returns (cv table, {variant: {k
+          +: oof probabilities}}).                                       
+      212 +    """                                                       
+      213      tr = state.train.reset_index(drop=True)
+      214      y = tr.success.astype(int)
+       98 -    fit_ok = (np.ones(len(tr), bool) if state.train_fit_mask i
+          -s None                                                        
+       99 -              else state.train_fit_mask.reset_index(drop=True)
+          -.to_numpy())                                                  
+      100 -    oof = {k: np.zeros(len(tr)) for k in k_grid}              
+      215 +    assert state.train_fit_mask is None, "stage 3 expects the 
+          +chosen cleaning state (no fit mask)"                          
+      216      folds = list(C.cv_folds(y))
+      217 +    fold_ids = [v.tolist() for _, v in folds]                 
+      218 +    oof = {v: {k: np.zeros(len(tr)) for k in k_grid} for v in 
+          +variants}                                                     
+      219 +    n_kept = {v: [] for v in variants}                        
+      220      for i, (fit_idx, val_idx) in enumerate(folds):
+      103 -        fit_idx = fit_idx[fit_ok[fit_idx]]                    
+      221          base = state.make_featurizer()
+      222          X_fit = base.fit_transform(tr.iloc[fit_idx], y.iloc[fi
+           t_idx])
+      223          X_val = base.transform(tr.iloc[val_idx])
+      107 -        kept, _ = filter_features(X_fit, y.iloc[fit_idx])     
+      108 -        ranking = rank_features(X_fit[kept], y.iloc[fit_idx]) 
+      109 -        for k in k_grid:                                      
+      110 -            cols = list(ranking.index[:k]) if k else list(rank
+          -ing.index)                                                    
+      111 -            m = C.make_model(model_name)                      
+      112 -            oof[k][val_idx] = C.fit_predict_proba(m, model_nam
+          -e, X_fit[cols], y.iloc[fit_idx], [X_val[cols]])[0]            
+      113 -        C.log(f"  feature-selection fold {i + 1}/5 done ({len(
+          -kept)} features after filter)")                               
+      224 +        for v, excl in variants.items():                      
+      225 +            cols_v = [c for c in X_fit.columns if c not in exc
+          +l]                                                            
+      226 +            kept, _ = filter_features(X_fit[cols_v], y.iloc[fi
+          +t_idx])                                                       
+      227 +            ranking = rank_features(X_fit[kept], y.iloc[fit_id
+          +x])                                                           
+      228 +            n_kept[v].append(len(kept))                       
+      229 +            for k in k_grid:                                  
+      230 +                cols = list(ranking.index[:k]) if k else list(
+          +ranking.index)                                                
+      231 +                m = C.make_model(model_name)                  
+      232 +                oof[v][k][val_idx] = C.fit_predict_proba(m, mo
+          +del_name, X_fit[cols], y.iloc[fit_idx],                       
+      233 +                                                         [X_va
+          +l[cols]])[0]                                                  
+      234 +        C.log(f"  stage 3 fold {i + 1}/5 done")               
+      235      rows = []
+      115 -    for k in k_grid:                                          
+      116 -        f1s = [f1_score(y.iloc[v], oof[k][v] >= 0.5) for _, v 
+          -in folds]                                                     
+      117 -        rows.append({"k": k if k else "all", "cv_f1": np.mean(
+          -f1s), "cv_f1_se": np.std(f1s, ddof=1) / np.sqrt(5)})          
+      236 +    for v in variants:                                        
+      237 +        for k in k_grid:                                      
+      238 +            f1s = [f1_score(y.iloc[val], oof[v][k][val] >= 0.5
+          +) for val in fold_ids]                                        
+      239 +            rows.append({"variant": v, "k": k if k else "all",
+          + "cv_f1": np.mean(f1s),                                       
+      240 +                         "cv_f1_se": np.std(f1s, ddof=1) / np.
+          +sqrt(len(f1s)),                                               
+      241 +                         **{f"fold{j + 1}": f for j, f in enum
+          +erate(f1s)},                                                  
+      242 +                         "n_after_filter_mean": np.mean(n_kept
+          +[v])})                                                        
+      243      res = pd.DataFrame(rows)
+      119 -    best = res.cv_f1.idxmax()                                 
+      120 -    ok = res[res.cv_f1 >= res.cv_f1[best] - res.cv_f1_se[best]
+          -]                                                             
+      121 -    chosen = ok.iloc[0].k  # k_grid is ascending -> smallest k
+          - within 1 SE                                                  
+      122 -    res["chosen"] = res.k.eq(chosen)                          
+      123 -    return (None if chosen == "all" else int(chosen)), res    
+      244 +    res["chosen"] = False                                     
+      245 +    for v, grp in res.groupby("variant", sort=False):         
+      246 +        best = grp.cv_f1.idxmax()                             
+      247 +        ok = grp[grp.cv_f1 >= grp.cv_f1[best] - grp.cv_f1_se[b
+          +est]]                                                         
+      248 +        res.loc[ok.index[0], "chosen"] = True  # k_grid ascend
+          +ing -> smallest k within 1 SE                                 
+      249 +    res.attrs["fold_ids"] = fold_ids                          
+      250 +    return res, oof                                           
+      251  
+      252  
+      126 -def make_state(transform_state: C.StageData, k: int | None) ->
+          - C.StageData:                                                 
+      127 -    d = C.StageData(f"3_selected_k{k or 'all'}", transform_sta
+          -te.train, transform_state.test,                               
+      128 -                    lambda: SelectingFeaturizer(transform_stat
+          -e.make_featurizer, k),                                        
+      129 -                    notes=f"filter + permutation ranking, top-
+          -{k or 'all'}",                                                
+      130 -                    train_fit_mask=transform_state.train_fit_m
+          -ask)                                                          
+      253 +def chosen_k(cv_table: pd.DataFrame, variant: str) -> int | No
+          +ne:                                                           
+      254 +    k = cv_table[(cv_table.variant == variant) & cv_table.chos
+          +en].k.iloc[0]                                                 
+      255 +    return None if k == "all" else int(k)                     
+      256 +                                                              
+      257 +                                                              
+      258 +def make_state(transform_state: C.StageData, variant: str, k: 
+          +int | None) -> C.StageData:                                   
+      259 +    excl = {**VARIANTS, **SENSITIVITY}[variant]               
+      260 +    d = C.StageData(f"3_{variant}_k{k or 'all'}", transform_st
+          +ate.train, transform_state.test,                              
+      261 +                    lambda: SelectingFeaturizer(transform_stat
+          +e.make_featurizer, k, excl),                                  
+      262 +                    notes=f"{VARIANT_DESCRIPTIONS[variant]}; f
+          +ilter + permutation ranking, top-{k or 'all'}")               
+      263      d.meta.update(transform_state.meta)
+      132 -    d.meta["k"] = k                                           
+      264 +    d.meta.update(variant=variant, k=k)                       
+      265      return d
+● Write(src/steam_success/claude/run_all.py)
+  ⎿  Wrote 167 lines to src/steam_success/claude/run_all.py
+       1 """Run the Claude Phase Two pipeline stage by stage and save eve
+         ry number.
+       2 
+       3     uv run python -m steam_success.claude.run_all --stages 0 1 2
+          3
+       4 
+       5 Outputs (results/claude/):
+       6     stage0_baseline.csv            baseline, three fixed models
+       7     stage1_cleaning.csv            every cleaning sub-step (HGB 
+         CV + test for all models)
+     … +160 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While that runs (it should take roughly 20–30 minutes), I'll test empirically
+  whether owner bins behave like a function of review counts.
+
+● Write(src/steam_success/claude/owner_provenance.py)
+  ⎿  Wrote 110 lines to src/steam_success/claude/owner_provenance.py
+       1 """Are the ownership estimates in OUR dataset derived from revie
+         w counts?  (empirical part)
+       2 
+       3 Documentary evidence is in results/claude/stage3_popularity_find
+         ings.md. This module only
+       4 tests what the data itself can show, on the TRAINING split (labe
+         lled rows, cleaned state):
+       5 
+       6 1. Is owners_bin a function of the review count?  If the label w
+         ere computed as
+     … +104 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(python3 - <<'EOF'
+      p="src/steam_success/claude/owner_provenance.py"…)
+  ⎿  # Empirical checks: owner estimates vs review counts (training split)
+
+     - `"0 - 0"` rows: 13,656; of these, 13,656 have *every* SteamSpy field
+     … +35 lines (ctrl+o to expand)
+  ⎿  Updated src/steam_success/claude/owner_provenance.py +2 -2
+       91                   f"scraper's failure default (positive = negat
+           ive = peak_ccu = playtime = 0, no tags).")
+       92      lines.append(f"- Labelled rows with that same all-default 
+           signature: {out['labelled_rows_with_all_steamspy_defaults']:,}
+           .")
+       93      lines += ["", "## 1. Owner bins spanned by narrow review-c
+           ount bands", "",
+       94 -              out["bands"].to_markdown(index=False), "",      
+       94 +              "```", out["bands"].to_string(index=False), "```
+          +", "",                                                        
+       95                "## 2. Implied owners per review (bin midpoint /
+            reviews; >= 100 reviews, owners >= 50k)", "",
+       96                f"n = {out['owners_per_review_n']:,}; quantiles:
+            {out['owners_per_review_quantiles']}", "",
+       97                "## 3. Spearman rank correlation with owners_low
+           ", "",
+       98 -              pd.Series(out["spearman_with_owners_low"]).to_fr
+          -ame("rho").to_markdown(), "",                                 
+       98 +              "```", pd.Series(out["spearman_with_owners_low"]
+          +).to_frame("rho").to_string(), "```", "",                     
+       99                "## 4. Monotonicity", "",
+      100                f"Of {out['pairs_i_has_2x_reviews']:,} random ga
+           me pairs where one game has at least twice the reviews "
+      101                f"of the other (and >= 10), the game with more r
+           eviews is in a LOWER owner bin in "
+  ⎿  Created results/claude/owner_provenance_checks.md +38
+       1 +# Empirical checks: owner estimates vs review counts (training 
+         +split)                                                         
+       2 +                                                               
+       3 +- `"0 - 0"` rows: 13,656; of these, 13,656 have *every* SteamSp
+         +y field at the scraper's failure default (positive = negative =
+         + peak_ccu = playtime = 0, no tags).                            
+       4 +- Labelled rows with that same all-default signature: 7,247.   
+       5 +                                                               
+       6 +## 1. Owner bins spanned by narrow review-count bands          
+       7 +                                                               
+       8 +```                                                            
+       9 +reviews_band  games  distinct_owner_bins       modal_bin  modal
+         +_bin_share  pct_successful bins_lo_hi                          
+      10 +    [10, 12)   2054                    6       0 - 20000       
+         +     0.889             3.4        0-5                          
+      11 +    [50, 55)    890                    6       0 - 20000       
+         +     0.776             5.3        0-5                          
+      12 +  [100, 110)    643                    6       0 - 20000       
+         +     0.644             8.9        0-5                          
+      13 +  [200, 220)    513                    7       0 - 20000       
+         +     0.456            20.9        0-6                          
+      14 +  [500, 550)    386                    6   20000 - 50000       
+         +     0.321            53.4        0-5                          
+      15 +[1000, 1100)    259                    7  50000 - 100000       
+         +     0.320            75.7        0-6                          
+      16 +[5000, 5500)     98                    5 200000 - 500000       
+         +     0.531           100.0        2-6                          
+      17 +```                                                            
+      18 +                                                               
+      19 +## 2. Implied owners per review (bin midpoint / reviews; >= 100
+         + reviews, owners >= 50k)                                       
+      20 +                                                               
+      21 +n = 8,283; quantiles: {0.05: 32.0, 0.25: 68.2, 0.5: 131.3, 0.75
+         +: 271.7, 0.95: 721.2}                                          
+      22 +                                                               
+      23 +## 3. Spearman rank correlation with owners_low                
+      24 +                                                               
+      25 +```                                                            
+      26 +                            rho                                
+      27 +positive+negative         0.588                                
+      28 +num_reviews_total         0.558                                
+      29 +recommendations           0.577                                
+      30 +peak_ccu                  0.447                                
+      31 +average_playtime_forever  0.462                                
+      32 +price                     0.059                                
+      33 +achievements              0.209                                
+      34 +```                                                            
+      35 +                                                               
+      36 +## 4. Monotonicity                                             
+      37 +                                                               
+      38 +Of 28,202 random game pairs where one game has at least twice t
+         +he reviews of the other (and >= 10), the game with more reviews
+         + is in a LOWER owner bin in 6.56% of pairs and the SAME bin in 
+         +33.2%.                                                         
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● Monitor(stage 0-3 run progress)
+  ⎿  Monitor started · task bxcig11rr · timeout 30m
+
+❯ be careful not to use all the resources (cpu/ram) on this machine and get the 
+  process killed.                                                               
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Monitor event: "stage 0-3 run progress"
+  [22:10:11] baseline                     hgb test F1=0.7655  CV 
+  F1=0.7671±0.0036
+  [22:10:44] baseline                     lr  test F1=0.7124
+  [22:10:49] baseline                     rf  test F1=0.7583
+
+● The run was using about 6.3 GB of RAM and every CPU core, with only about 4 GB
+  free. I'm stopping it to cut its footprint before restarting.
+
+  Ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● Stop Task
+  ⎿  tail -n +1 -f /tmp/p2/run_0123.log | grep --line-buffered -E "test
+     F1|stage 3 fold|Traceback|Error|step +model" · stopped
+
+● The run is stopped because pkill matched its own shell, so I'm cutting the
+  memory footprint next by dropping long text columns, capping threads at 4 of 8
+  cores, and freeing intermediate state. · summary
+
+● Update(src/steam_success/claude/common.py)
+  ⎿  Added 9 lines
+       9  
+      10  from __future__ import annotations
+      11  
+      12 +import os                                                      
+      13 +                                                               
+      14 +# Resource limits: use at most half of the machine's cores (the
+         + user's machine is shared).                                    
+      15 +# Must be set before numpy / sklearn load their OpenMP / BLAS t
+         +hread pools.                                                   
+      16 +N_JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))            
+      17 +for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_
+         +THREADS"):                                                     
+      18 +    os.environ.setdefault(_v, str(N_JOBS))                     
+      19 +                                                               
+      20  import ast
+      21 +import gc                                                      
+      22  import json
+      23  import time
+      24  import warnings
+
+● Update(src/steam_success/claude/common.py)
+  ⎿  Added 14 lines, removed 1 line
+      78  
+      79      * ``tag_votes``  -- the {tag: votes} dict (Phase One kept o
+          nly the keys)
+      80      * ``n_screenshots``, ``n_movies``, ``n_package_subs``, ``le
+          n_about``, ``len_short_desc``
+      81 +                                                               
+      82 +    To keep memory low, the long free-text / URL columns (descr
+         +iptions, screenshots, movies,                                  
+      83 +    packages, ...) are replaced by a short placeholder ("x" whe
+         +re present, NaN where missing)                                 
+      84 +    after the helper counts are computed. No feature reads thei
+         +r content, and Phase One's                                     
+      85 +    ``clean_games`` only needs to know whether they are present
+         + (flags) before dropping them.                                 
+      86      """
+      82 -    path = CACHE_DIR / "raw_games.pkl"                         
+      87 +    path = CACHE_DIR / "raw_games_slim.pkl"                    
+      88      if path.exists() and not refresh:
+      89          return pd.read_pickle(path)
+      90      g = prep.load_games(parse_lists=False)
+     ...
+       96      g["n_package_subs"] = g.packages.fillna("").str.count("'te
+           xt':")
+       97      g["len_about"] = g.about_the_game.fillna("").str.len()
+       98      g["len_short_desc"] = g.short_description.fillna("").str.l
+           en()
+       99 +    for c in TEXT_COLS:                                       
+      100 +        g[c] = g[c].where(g[c].isna(), "x").astype("object")  
+      101      g.to_pickle(path)
+      102 +    gc.collect()                                              
+      103      return g
+      104  
+      105  
+      106 +TEXT_COLS = ["detailed_description", "about_the_game", "short_
+          +description", "reviews", "header_image",                      
+      107 +             "website", "support_url", "support_email", "notes
+          +", "screenshots", "movies", "packages",                       
+      108 +             "metacritic_url"]                                
+      109 +                                                              
+      110 +                                                              
+      111  def load_raw_reviews(refresh: bool = False) -> pd.DataFrame:
+      112      """Raw Zenodo reviews (no text), cached as parquet."""
+      113      path = CACHE_DIR / "raw_reviews.parquet"
+
+● Bash(sed -i 's/RandomForestClassifier(n_estimators=300, n_jobs=-1,
+      random_state=SEED)/RandomForestClassifier(n_estimators=300, n_jobs=N_JOBS,
+      random_state=SEED)/' sr…)
+  ⎿  src/steam_success/claude/common.py:149:        return RandomForestClas
+     sifier(n_estimators=300, n_jobs=N_JOBS, random_state=SEED)
+     src/steam_success/claude/stage3_feature_selection.py:162:
+                        n_repeats=3, random_state=seed, n_jobs=1)
+  ⎿  Updated src/steam_success/claude/common.py +1 -1
+      146      if name == "lr":
+      147          return LogisticRegression(max_iter=1000)
+      148      if name == "rf":
+      149 -        return RandomForestClassifier(n_estimators=300, n_jobs
+          -=-1, random_state=SEED)                                       
+      149 +        return RandomForestClassifier(n_estimators=300, n_jobs
+          +=N_JOBS, random_state=SEED)                                   
+      150      raise ValueError(name)
+      151  
+      152  
+  ⎿  Updated src/steam_success/claude/stage3_feature_selection.py +1 -1
+      159      m = C.make_model(model_name)
+      160      C.fit_predict_proba(m, model_name, Xa, ya, [])
+      161      pi = permutation_importance(m, C._model_input(model_name, 
+           Xb), yb, scoring="average_precision",
+      162 -                                n_repeats=3, random_state=seed
+          -, n_jobs=-1)                                                  
+      162 +                                n_repeats=3, random_state=seed
+          +, n_jobs=1)                                                   
+      163      return pd.Series(pi.importances_mean, index=X.columns).sor
+           t_values(ascending=False)
+      164  
+      165  
+
+● Bash(python3 - <<'EOF'
+      p="src/steam_success/claude/run_all.py"…)
+  ⎿  65:            C.gc.collect()
+     157:        C.gc.collect()
+     166:    C.gc.collect()
+  ⎿  Updated src/steam_success/claude/run_all.py +11 -4
+      58  def stage1(raw):
+      59      states = S1.build_all(raw)
+      60      rows = []
+      61 -    for k, d in states.items():                                
+      62 -        rows += _score_state(d, "1_cleaning")                  
+      61 +    for k in list(states):                                     
+      62 +        rows += _score_state(states[k], "1_cleaning")          
+      63 +        if k != S1.CHOSEN:  # free memory as soon as a state is
+         + scored                                                        
+      64 +            del states[k]                                      
+      65 +            C.gc.collect()                                     
+      66      df = pd.DataFrame(rows)
+      67      df["chosen"] = df.step.eq(S1.CHOSEN)
+      68      df.to_csv(R / "stage1_cleaning.csv", index=False)
+     ...
+      154      raw = C.load_raw_games()
+      155      if 0 in a.stages:
+      156          stage0(raw)
+      154 -    clean_state = S1.build_all(raw)[S1.CHOSEN]                
+      157 +        C.gc.collect()                                        
+      158      if 1 in a.stages:
+      159          clean_state, _ = stage1(raw)
+      157 -    transform_state = S2.build_all(clean_state, raw)[S2.CHOSEN
+          -]                                                             
+      160 +    else:                                                     
+      161 +        clean_state = S1.build_all(raw)[S1.CHOSEN]            
+      162      if 2 in a.stages:
+      163          transform_state, _ = stage2(raw, clean_state)
+      164 +    else:                                                     
+      165 +        transform_state = S2.build_all(clean_state, raw)[S2.CH
+          +OSEN]                                                         
+      166 +    C.gc.collect()                                            
+      167      if 3 in a.stages:
+      168          stage3(transform_state, sensitivity=not a.no_sensitivi
+           ty)
+      169      if {0, 1, 2} <= set(a.stages) or (R / "stage2_transformati
+           on.csv").exists():
+
+● Now rebuilding the slim cache and measuring its memory before the full run.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The raw table is now 177 MB in memory, down from well over 1 GB. I'm launching
+  stages 0–3 at low priority with a 6 GB memory cap, so the run can't push the
+  machine into swap.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(rm -f results/claude/stage*.csv results/claude/improvement_table.csv;
+      (systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0
+      /usr/bin/time -f "PEAK_R…)
+  ⎿  launched
+  ⎿  Deleted results/claude/stage0_baseline.csv -4
+      1 -stage,step,model,notes,n_train_fit,n_features,f1,precision,recal
+        -l,accuracy,cv_f1,cv_f1_se                                       
+      2 -0_baseline,baseline,hgb,"raw numeric columns (23), '0 - 0' rows 
+        -kept and labelled 0",78689,23,0.7655,0.8702,0.6833,0.9371,0.7671
+        -,0.0036                                                         
+      3 -0_baseline,baseline,lr,"raw numeric columns (23), '0 - 0' rows k
+        -ept and labelled 0",78689,23,0.7124,0.8832,0.597,0.9275,,       
+      4 -0_baseline,baseline,rf,"raw numeric columns (23), '0 - 0' rows k
+        -ept and labelled 0",78689,23,0.7583,0.8512,0.6837,0.9345,,      
+
+● Monitor(stage 0-3 run (capped) progress)
+  ⎿  Monitor started · task biuxy98sq · timeout 30m
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:12:08] baseline                     hgb test F1=0.7655  CV 
+  F1=0.7671±0.0036
+
+● The baseline reproduces the same F1 (0.7655) with CPU capped at about 4 cores
+  and under 1 GB of RAM so far. I'll wait for the remaining stages.
+
+  Called t3-code (ctrl+o to expand)
+● Waiting on the run; I'll report once stage 3 finishes.
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:12:45] 1a_drop_unlabelled           hgb test F1=0.7642  CV 
+  F1=0.7657±0.0028
+
+● Stage 1 is underway; the first cleaning sub-step matches the earlier scratch
+  run. Still waiting on the rest.
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:13:19] 1b_p1_nulls                  hgb test F1=0.7637  CV 
+  F1=0.7676±0.0021
+
+● Still running (stage 1, sub-step 1b).
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:13:53] 1c_p1_outliers               hgb test F1=0.7651  CV 
+  F1=0.7669±0.0023
+
+● Still running (stage 1, sub-step 1c).
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:14:31] 1d_recover_reviews           hgb test F1=0.7599  CV 
+  F1=0.7673±0.0031
+
+● Still running (stage 1, sub-step 1d).
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:15:09] 1e_drop_leaky_winsor         hgb test F1=0.7599  CV 
+  F1=0.7669±0.0029
+
+● Still running (stage 1, sub-step 1e).
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:15:43] 1f_playtime_nan              hgb test F1=0.7663  CV 
+  F1=0.7678±0.0025
+
+● Still running (stage 1, sub-step 1f).
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:16:18] 1g_edition_flags             hgb test F1=0.7645  CV 
+  F1=0.7672±0.0030
+
+● Still running (stage 1, sub-step 1g, the chosen cleaning state).
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [22:16:54] 1h_exclude_inconsistent      hgb test F1=0.7625  CV 
+  F1=0.7631±0.0025
+
+● Stage 1 is done; stage 2 is next.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Memory is fine at 1.6 GB, but CPU is running near 7 cores instead of 4 because
+  the thread limits are set after sklearn has already loaded its pools. I'll
+  fix that with threadpoolctl and restart from stage 2 once stage 1 finishes
+  saving. · summary
+
+● Update(src/steam_success/claude/common.py)
+  ⎿  Added 6 lines
+      17  for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_
+          THREADS"):
+      18      os.environ.setdefault(_v, str(N_JOBS))
+      19  
+      20 +from threadpoolctl import threadpool_limits                    
+      21 +                                                               
+      22 +# The env vars above only help if numpy/sklearn are not importe
+         +d yet; this caps the                                           
+      23 +# OpenMP (HistGradientBoosting) and BLAS (LogisticRegression) p
+         +ools even if they are.                                         
+      24 +threadpool_limits(limits=N_JOBS)                               
+      25 +                                                               
+      26  import ast
+      27  import gc
+      28  import json
+
+  Ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  PEAK_RSS 1849540 KB, 325.75 s, exit 143
+
+● Stopped on purpose (exit 143 is the termination signal). Peak memory was 1.85
+  GB, and stages 0 and 1 are saved. Now restarting from stage 2 with the thread
+  cap fixed.
+
+● Bash((systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0
+      /usr/bin/time -f "PEAK_RSS %M KB, %e s, exit %x" nice -n 10 uv run
+      --offline python -m steam_s…)
+  ⎿   265279  477 1371128     00:44 /home/kc/comp333/.venv/bin/python3 -m s
+     team_success.claude.run_all --stages 2 3
+     top - 22:18:20 up 16:25,  1 user,  load average: 8.99, 9.33, 5.09
+     … +7 lines (ctrl+o to expand)
+  ⎿  2 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     data/processed/claude/predictions/phase1_prepared__hgb.parquet
+     data/processed/claude/predictions/phase1_prepared__lr.parquet
+
+● CPU now settles at about half the machine (51% at low priority, 41% idle), and
+  memory is around 1.4 GB.
+
+● Monitor(stages 2-3 progress)
+  ⎿  Monitor started · task b505ziz6q · timeout 30m
+
+  Called t3-code (ctrl+o to expand)
+
+● Monitor event: "stages 2-3 progress"
+  [22:17:52] phase1_prepared              hgb test F1=0.7753  CV 
+  F1=0.7800±0.0035
+
+  Called t3-code (ctrl+o to expand)
+● Stage 2 is running; the Phase One reference table scores the same as before
+  (CV 0.780, test 0.775).
+
+● Monitor event: "stages 2-3 progress"
+  [22:18:31] 2a_dates                     hgb test F1=0.7757  CV 
+  F1=0.7736±0.0038
+
+● Still running (stage 2, sub-step 2a).
+
+● Monitor event: "stages 2-3 progress"
+  [22:18:51] 2b_reviews_join              hgb test F1=0.7755  CV 
+  F1=0.7745±0.0040
+
+● Still running (stage 2, sub-step 2b).
+
+● Monitor event: "stages 2-3 progress"
+  [22:19:11] 2c_log_scale                 hgb test F1=0.7744  CV 
+  F1=0.7742±0.0038
+
+● Still running (stage 2, sub-step 2c).
+
+● Monitor event: "stages 2-3 progress"
+  [22:19:43] 2d_encodings                 hgb test F1=0.7865  CV 
+  F1=0.7839±0.0032
+
+● Still running (stage 2, sub-step 2d).
+
+● Monitor event: "stages 2-3 progress"
+  [22:20:22] 2e_new_features              hgb test F1=0.7903  CV 
+  F1=0.7860±0.0034
+
+● Still running (stage 2, sub-step 2e).
+
+● Monitor event: "stages 2-3 progress"
+  [22:21:02] 2f_target_encoding           hgb test F1=0.7897  CV 
+  F1=0.7888±0.0032
+
+● Stage 2 is nearly done (2f: CV 0.789, test 0.790). Stage 3 starts next and is
+  the slowest part.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Stage 2 is finished and stage 3 is running, about 20 minutes at this CPU cap.
+  Meanwhile I'm writing the script that compares the variants on the shared
+  folds. · summary
+
+● Write(src/steam_success/claude/stage3_report.py)
+  ⎿  Wrote 79 lines to src/steam_success/claude/stage3_report.py
+       1 """Summarise the stage 3 popularity comparison from the saved CS
+         Vs.
+       2 
+       3     uv run python -m steam_success.claude.stage3_report
+       4 
+       5 Writes results/claude/stage3_popularity_comparison.csv: for each
+          variant, CV F1 at its chosen k
+       6 and at k = all, the PAIRED difference to variant A on the same f
+         ive folds (mean and standard
+       7 error of the per-fold differences), and the share of A's "skill 
+     … +73 lines (~3 KB) (ctrl+o to expand)
+
+● Update(src/steam_success/claude/stage3_report.py)
+  ⎿  Added 1 line, removed 2 lines
+      31  def build() -> pd.DataFrame:
+      32      cv = pd.read_csv(R / "stage3_cv_by_k.csv")
+      33      var = pd.read_csv(R / "stage3_variants.csv")
+      34 -    p = pd.read_csv(R / "stage0_baseline.csv")  # any file with
+         - test labels is fine for p                                     
+      35 -    train_p = 0.1503  # positives in the training split (strati
+         -fied split: same as test)                                      
+      34 +    train_p = 0.1503  # positives in the training split (strati
+         +fied split: 15.03%, same as test)                              
+      35      f0 = chance_f1(train_p)
+      36      rows = []
+      37      a_chosen = cv[(cv.variant == "A_all") & cv.chosen].iloc[0]
+
+● Script ready. Waiting for the stage 3 folds.
+
+● Monitor event: "stages 2-3 progress"
+  [22:23:02]   stage 3 fold 1/5 done
+
+● Fold 1 of 5 finished in about 2 minutes, so roughly 8 minutes remain.
+
+● Monitor event: "stages 2-3 progress"
+  [22:24:49]   stage 3 fold 2/5 done
+
+● Fold 2 of 5 done.
+
+● Monitor event: "stages 2-3 progress"
+  [22:26:38]   stage 3 fold 3/5 done
+
+● Fold 3 of 5 done.
+
+● Monitor event: "stages 2-3 progress"
+  [22:28:25]   stage 3 fold 4/5 done
+
+● Fold 4 of 5 done.
+
+● Monitor event: "stages 2-3 progress"
+  [22:30:02]   stage 3 fold 5/5 done
+● CV for all four variants is done; the final fit and test scoring for each
+  variant are running now.
+
+● Monitor event: "stages 2-3 progress"
+  [22:30:30] stage3 A_all                k=60 hgb test F1=0.7915
+
+● Variant A chose k = 60 (test F1 0.7915). Waiting for B, C and D.
+
+● Monitor event: "stages 2-3 progress"
+  [22:32:02] stage3 B_no_review_volume   k=60 hgb test F1=0.7370
+
+● Variant B chose k = 60 (test F1 0.737). Waiting for C and D.
+
+● Monitor event: "stages 2-3 progress"
+  [22:33:29] stage3 C_no_popularity      k=60 hgb test F1=0.6452
+
+● Variant C chose k = 60 (test F1 0.645). Waiting for D, the store-page-only
+  sensitivity check.
+
+● Monitor event: "stages 2-3 progress"
+  [22:34:50] stage3 D_store_page_only    k=60 hgb test F1=0.6374
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The CV results are in. I'll wait for the last fits and the improvement table,
+  then build the comparison.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Monitor event: "stages 2-3 progress"
+  PEAK_RSS 2211768 KB, 1088.35 s, exit 0
+
+● Run finished cleanly: 18 minutes, peak memory 2.2 GB, CPU capped at half the
+  machine. Now the paired comparison:
+
+● Bash(nice uv run --offline python -m steam_success.claude.stage3_report 2>&1 |
+      grep -v -i warning)
+  ⎿  chance F1 (all-positive) = 0.2613
+                                         0                   1
+        2                  3
+     … +48 lines (ctrl+o to expand)
+  ⎿  Created results/claude/stage3_popularity_comparison.csv +5
+      1 +variant,chosen_k,n_features_after_filter,cv_f1_chosen_k,cv_f1_se
+        +,paired_delta_vs_A,paired_delta_se,folds_worse_than_A,cv_f1_k_al
+        +l,paired_delta_vs_A_k_all,share_of_A_skill_above_chance,test_f1_
+        +hgb,test_f1_lr,test_f1_rf,test_auc_hgb,test_ap_hgb              
+      2 +A_all,60,175,0.7882,0.0034,0.0,0.0,0,0.79,0.0,1.0,0.7915,0.7632,
+        +0.7801,0.9652,0.8842                                            
+      3 +B_no_review_volume,60,165,0.7283,0.0036,-0.0599,0.0019,5,0.7319,
+        +-0.0581,0.886,0.737,0.6855,0.7173,0.9501,0.8331                 
+      4 +C_no_popularity,60,155,0.6567,0.0041,-0.1314,0.0049,5,0.6585,-0.
+        +1315,0.751,0.6452,0.5927,0.6256,0.922,0.7456                    
+      5 +D_store_page_only,60,147,0.6401,0.0046,-0.1481,0.0051,5,0.6395,-
+        +0.1504,0.719,0.6374,0.5899,0.6148,0.9142,0.7304                 
+
+● Before writing up, I'm checking two features from the "no popularity" set,
+  tag_unknown and cat_steam_trading_cards, since tags is a SteamSpy field and
+  may be a popularity signal rather than a game trait. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The tag_unknown field is a data-source artifact: 6,724 of the 6,727 untagged
+  training games sit in the lowest owner bin, and 5,756 have every SteamSpy
+  field at its empty default. I'm checking the trading-card policy next, then
+  measuring C without these popularity signals. · summary
+
+● Web Search("Steam trading cards confidence metric 2017 Valve games must reach
+            eligibility before trading cards")
+  ⎿  Did 1 search in 18s
+
+● Fetch(https://partner.steamgames.com/doc/marketing/tradingcards)
+  ⎿  Received 126.5KB (200 OK)
+
+● Valve's documentation ties trading cards to player engagement thresholds, so
+  that feature is a popularity signal too. I'm running one more check on the
+  same folds with tag_unknown and cat_steam_trading_cards removed. · summary
+
+● Update(src/steam_success/claude/stage3_feature_selection.py)
+  ⎿  Added 8 lines
+       94      "B_no_review_volume": set(REVIEW_VOLUME),
+       95      "C_no_popularity": set(REVIEW_VOLUME) | set(POPULARITY),
+       96  }
+       97 +# Found AFTER the first run, from variant C's top-ranked featu
+          +res (see stage3 findings):                                    
+       98 +RESIDUAL_POPULARITY = {                                       
+       99 +    "tag_unknown": "no user tags: SteamSpy returned no data (6
+          +,724 of 6,727 such training games are in "                    
+      100 +                   "the lowest owner bin; 5,756 have every Ste
+          +amSpy field at the scraper default)",                         
+      101 +    "cat_steam_trading_cards": "Valve grants trading cards onl
+          +y to games 'that have met our player "                        
+      102 +                               "engagement thresholds' (Steamw
+          +orks docs)",                                                  
+      103 +}                                                             
+      104  SENSITIVITY = {"D_store_page_only": set(REVIEW_VOLUME) | set(P
+           OPULARITY) | set(REVIEW_OTHER)}
+      105 +EXTRA = {"C2_no_popularity_strict": set(REVIEW_VOLUME) | set(P
+          +OPULARITY) | set(RESIDUAL_POPULARITY)}                        
+      106  VARIANT_DESCRIPTIONS = {
+      107      "A_all": "all eligible features",
+      108      "B_no_review_volume": "A minus review counts and features 
+           derived from review volume",
+
+● Update(src/steam_success/claude/stage3_feature_selection.py)
+  ⎿  Added 1 line
+      108      "B_no_review_volume": "A minus review counts and features 
+           derived from review volume",
+      109      "C_no_popularity": "B minus peak CCU, playtime, tag votes 
+           and other direct popularity indicators",
+      110      "D_store_page_only": "sensitivity: C minus all remaining r
+           eview-derived features and Metacritic",
+      111 +    "C2_no_popularity_strict": "post-hoc check: C minus tag_un
+          +known and cat_steam_trading_cards",                           
+      112  }
+      113  
+      114  
+
+● Bash(sed -i 's/        elif c in REVIEW_OTHER:/        elif c in
+      RESIDUAL_POPULARITY:\n            grp, why = "residual_popularity",
+      RESIDUAL_POPULARITY[c]\n…)
+  ⎿  105:EXTRA = {"C2_no_popularity_strict": set(REVIEW_VOLUME) | set(POPUL
+     ARITY) | set(RESIDUAL_POPULARITY)}
+     124:            grp, why = "residual_popularity", RESIDUAL_POPULARITY[
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated src/steam_success/claude/stage3_feature_selection.py +4 -2
+      120              grp, why = "review_volume", REVIEW_VOLUME[c]
+      121          elif c in POPULARITY:
+      122              grp, why = "popularity", POPULARITY[c]
+      123 +        elif c in RESIDUAL_POPULARITY:                        
+      124 +            grp, why = "residual_popularity", RESIDUAL_POPULAR
+          +ITY[c]                                                        
+      125          elif c in REVIEW_OTHER:
+      126              grp, why = "review_other", REVIEW_OTHER[c]
+      127          else:
+      128              grp, why = "characteristic", ""
+      129          row = {"feature": c, "group": grp, "reason": why}
+      128 -        for v, excl in {**VARIANTS, **SENSITIVITY}.items():   
+      130 +        for v, excl in {**VARIANTS, **SENSITIVITY, **EXTRA}.it
+          +ems():                                                        
+      131              row[v] = c not in excl
+      132          rows.append(row)
+      133      return pd.DataFrame(rows)
+     ...
+      267  
+      268  
+      269  def make_state(transform_state: C.StageData, variant: str, k: 
+           int | None) -> C.StageData:
+      268 -    excl = {**VARIANTS, **SENSITIVITY}[variant]               
+      270 +    excl = {**VARIANTS, **SENSITIVITY, **EXTRA}[variant]      
+      271      d = C.StageData(f"3_{variant}_k{k or 'all'}", transform_st
+           ate.train, transform_state.test,
+      272                      lambda: SelectingFeaturizer(transform_stat
+           e.make_featurizer, k, excl),
+      273                      notes=f"{VARIANT_DESCRIPTIONS[variant]}; f
+           ilter + permutation ranking, top-{k or 'all'}")
+
+● Update(src/steam_success/claude/run_all.py)
+  ⎿  Added 37 lines
+      122      return states, df
+      123  
+      124  
+      125 +def stage3_extra(transform_state, variants: dict[str, set[str]
+          +]):                                                           
+      126 +    """Run extra variants on the SAME folds and append them to
+          + the stage 3 CSVs."""                                         
+      127 +    import json                                               
+      128 +    cv, _ = S3.choose_k_variants(transform_state, variants)   
+      129 +    saved = json.loads((C.PROCESSED_DIR / "stage3_cv_fold_val_
+          +indices.json").read_text())                                   
+      130 +    assert cv.attrs["fold_ids"] == saved, "extra variants must
+          + use the same CV folds"                                       
+      131 +    old = pd.read_csv(R / "stage3_cv_by_k.csv")               
+      132 +    pd.concat([old[~old.variant.isin(variants)], cv]).to_csv(R
+          + / "stage3_cv_by_k.csv", index=False)                         
+      133 +    rows = []                                                 
+      134 +    for v in variants:                                        
+      135 +        k = S3.chosen_k(cv, v)                                
+      136 +        d = S3.make_state(transform_state, v, k)              
+      137 +        best = cv[(cv.variant == v) & cv.chosen].iloc[0]      
+      138 +        for m in C.MODEL_NAMES:                               
+      139 +            res = C.fit_test(d, m)                            
+      140 +            C.save_predictions(f"{d.name}__{m}", res)         
+      141 +            if m == C.MAIN_MODEL:                             
+      142 +                fz = res["featurizer"]                        
+      143 +                sel = fz.ranking.rename("perm_importance_ap").
+          +to_frame()                                                    
+      144 +                sel["selected"] = sel.index.isin(fz.selected) 
+      145 +                sel["rank"] = range(1, len(sel) + 1)          
+      146 +                sel.to_csv(R / f"stage3_selected_{v}.csv", ind
+          +ex_label="feature")                                           
+      147 +                fz.filter_report.to_csv(R / f"stage3_filter_{v
+          +}.csv", index=False)                                          
+      148 +            rows.append({"variant": v, "description": S3.VARIA
+          +NT_DESCRIPTIONS[v],                                           
+      149 +                         "n_excluded_by_group": len(variants[v
+          +]), "k": k or "all",                                          
+      150 +                         "n_features": res["n_features"], "mod
+          +el": m,                                                       
+      151 +                         "cv_f1": round(best.cv_f1, 4) if m ==
+          + C.MAIN_MODEL else None,                                      
+      152 +                         "cv_f1_se": round(best.cv_f1_se, 4) i
+          +f m == C.MAIN_MODEL else None,                                
+      153 +                         **{x: round(res[x], 4) for x in ("f1"
+          +, "precision", "recall", "accuracy")}})                       
+      154 +            C.log(f"stage3 {v:20s} k={k or 'all'} {m} test F1=
+          +{res['f1']:.4f}")                                             
+      155 +    old = pd.read_csv(R / "stage3_variants.csv")              
+      156 +    pd.concat([old[~old.variant.isin(variants)], pd.DataFrame(
+          +rows)]).to_csv(R / "stage3_variants.csv", index=False)        
+      157 +    f = transform_state.make_featurizer()                     
+      158 +    cols = list(f.fit_transform(transform_state.train, transfo
+          +rm_state.train.success).columns)                              
+      159 +    S3.group_table(cols).to_csv(R / "stage3_feature_groups.csv
+          +", index=False)                                               
+      160 +                                                              
+      161 +                                                              
+      162  def improvement_table() -> pd.DataFrame:
+      163      """Baseline vs cumulative state after each preparation ste
+           p, every model, test F1."""
+      164      s0 = pd.read_csv(R / "stage0_baseline.csv")
+
+● Bash(python3 - <<'EOF'
+      p="src/steam_success/claude/run_all.py"…)
+  ⎿  launched
+  ⎿  Updated src/steam_success/claude/run_all.py +3
+      187      ap = argparse.ArgumentParser()
+      188      ap.add_argument("--stages", nargs="+", type=int, default=[
+           0, 1, 2, 3])
+      189      ap.add_argument("--no-sensitivity", action="store_true")
+      190 +    ap.add_argument("--extra", action="store_true", help="also
+          + run stage3 EXTRA variants (same folds)")                     
+      191      a = ap.parse_args(argv)
+      192      raw = C.load_raw_games()
+      193      if 0 in a.stages:
+     ...
+      204      C.gc.collect()
+      205      if 3 in a.stages:
+      206          stage3(transform_state, sensitivity=not a.no_sensitivi
+           ty)
+      207 +    if a.extra:                                               
+      208 +        stage3_extra(transform_state, S3.EXTRA)               
+      209      if {0, 1, 2} <= set(a.stages) or (R / "stage2_transformati
+           on.csv").exists():
+      210          print(improvement_table().to_string(index=False))
+      211  
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(sed -i 's/ap.add_argument("--stages", nargs="+", type=int, default=\[0,
+      1, 2, 3\])/ap.add_argument("--stages", nargs="*", type=int, default=[0, 1,
+      2, 3])/' src/…)
+  ⎿  188:    ap.add_argument("--stages", nargs="*", type=int, default=[0, 1
+     , 2, 3])
+  ⎿  Updated src/steam_success/claude/run_all.py +1 -1
+      185  
+      186  def main(argv=None):
+      187      ap = argparse.ArgumentParser()
+      188 -    ap.add_argument("--stages", nargs="+", type=int, default=[
+          -0, 1, 2, 3])                                                  
+      188 +    ap.add_argument("--stages", nargs="*", type=int, default=[
+          +0, 1, 2, 3])                                                  
+      189      ap.add_argument("--no-sensitivity", action="store_true")
+      190      ap.add_argument("--extra", action="store_true", help="also
+            run stage3 EXTRA variants (same folds)")
+      191      a = ap.parse_args(argv)
+● Monitor(strict-C extra variant run)
+  ⎿  Monitor started · task bbyuo2j01 · timeout 15m
+
+  Called t3-code 2 times (ctrl+o to expand)
+
+● Monitor event: "strict-C extra variant run"
+  [22:37:57]   stage 3 fold 1/5 done
+
+● Running one extra check: variant C with the two leftover popularity signals
+  also removed, on the same CV folds (fold 1 of 5 done, about 3 minutes left).
+  Meanwhile I'm writing up the stage 3 findings.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Bash(until grep -q PEAK_RSS /tmp/p2/run_extra.log; do sleep 3; done; grep -v
+      -i warning /tmp/p2/run_extra.log | tail -6; nice uv run --offline python
+      -m steam_succes…)
+  ⎿                               cleaning    rf       0.7583  0.7583  0.00
+     00   stage1 1g_edition_flags
+                            transformation    rf       0.7583  0.7810  0.02
+     … +68 lines (ctrl+o to expand)
+  ⎿  Updated results/claude/stage3_cv_by_k.csv +9
+      35  D_store_page_only,80,0.6392571136232491,0.004194178851416063,0.
+          636443921106859,0.6423621572762881,0.6257378984651711,0.6402132
+          069884513,0.651528384279476,147.2,False
+      36  D_store_page_only,120,0.6413397050862766,0.0036538160774762483,
+          0.645369284876905,0.6417016177351708,0.6286386356953837,0.64026
+          01241501625,0.650728862973761,147.2,False
+      37  D_store_page_only,all,0.6395467135997296,0.004624637130467042,0
+          .6419970631424375,0.6428358653559726,0.6236432971545908,0.63733
+          65041617123,0.6519208381839348,147.2,False
+      38 +C2_no_popularity_strict,10,0.6067338336066583,0.006263495446422
+         +853,0.6205438066465256,0.6012195121951219,0.5942786834820055,0.
+         +5946763460375075,0.6229508196721312,153.2,False                
+      39 +C2_no_popularity_strict,15,0.6227781603303575,0.005150968255069
+         +307,0.6320810971973763,0.620794180054562,0.6064087061668681,0.6
+         +192023633677991,0.6354044548651817,153.2,False                 
+      40 +C2_no_popularity_strict,20,0.6310645769948956,0.004871810027545
+         +952,0.6211217183770883,0.6346730653869226,0.6229802513464991,0.
+         +6284376828554711,0.6481101670084969,153.2,False                
+      41 +C2_no_popularity_strict,30,0.6473976077383334,0.004278630221356
+         +925,0.6428362144740697,0.6516587677725119,0.6362834460452808,0.
+         +6447831184056272,0.6614264919941776,153.2,False                
+      42 +C2_no_popularity_strict,40,0.6495874122440111,0.003924007799373
+         +755,0.6472320376914017,0.6555066079295154,0.6374012291483757,0.
+         +6475073313782991,0.6602898550724637,153.2,False                
+      43 +C2_no_popularity_strict,60,0.650218595764297,0.0046120741447611
+         +5,0.6472133060986286,0.6552437223042836,0.6338893766461808,0.65
+         +40477577169481,0.6606988160554432,153.2,False                  
+      44 +C2_no_popularity_strict,80,0.6535069712522685,0.003739410224694
+         +8954,0.6512445095168374,0.6572187776793623,0.6407027818448023,0
+         +.6551623281661304,0.6632064590542099,153.2,True                
+      45 +C2_no_popularity_strict,120,0.6518009256663181,0.00261825412109
+         +86593,0.6559579439252337,0.6516720923350103,0.6425444995622994,
+         +0.6512166859791425,0.6576134065299046,153.2,False              
+      46 +C2_no_popularity_strict,all,0.6537165300257316,0.00284461548956
+         +456,0.6523907304194778,0.6534360189573459,0.644729178800233,0.6
+         +556137289121582,0.6624129930394431,153.2,False                 
+  ⎿  Created results/claude/stage3_selected_C2_no_popularity_strict.csv
+     +154
+        1 +feature,perm_importance_ap,selected,rank                      
+        2 +age_days,0.15463016345658195,True,1                           
+        3 +publisher_te,0.03665726552470657,True,2                       
+        4 +pct_pos_total,0.014855069963164954,True,3                     
+        5 +tag_singleplayer,0.01203403479904186,True,4                   
+        6 +tag_multiplayer,0.01131715609888865,True,5                    
+        7 +log_n_languages,0.011254732987871385,True,6                   
+        8 +price,0.011250712508389235,True,7                             
+        9 +genre_free_to_play,0.010663769739084153,True,8                
+       10 +log_dlc_count,0.00892456103814565,True,9                      
+       11 +rv_pct_up,0.008345985439485207,True,10                        
+       12 +rv_mean_weighted_vote_score,0.007979455518098385,True,11      
+       13 +developer_te,0.005319400499792293,True,12                     
+       14 +tag_rpg,0.004510329247024695,True,13                          
+       15 +tag_indie,0.004150176687873579,True,14                        
+       16 +log_achievements,0.0038216409852112796,True,15                
+       17 +tag_horror,0.0034778537853825675,True,16                      
+       18 +metacritic_score,0.003274058656950999,True,17                 
+       19 +n_categories,0.0026991702444567243,True,18                    
+       20 +tag_fps,0.0022584412706805335,True,19                         
+       21 +cat_in_app_purchases,0.00219113830622412,True,20              
+       22 +tag_open_world,0.002056923409349561,True,21                   
+       23 +publisher_n_train_games,0.0018707749507641906,True,22         
+       24 +tag_2d,0.001867750176865764,True,23                           
+       25 +rv_pct_received_for_free,0.0017695485630704333,True,24        
+       26 +tag_third_person,0.0016842016781729585,True,25                
+       27 +tag_relaxing,0.0016374655613653477,True,26                    
+       28 +tag_exploration,0.0016301927241582452,True,27                 
+       29 +tag_shooter,0.0015598848749645382,True,28                     
+       30 +cat_family_sharing,0.00149966329400808,True,29                
+       31 +tag_early_access,0.0014682621081719693,True,30                
+       32 +genre_simulation,0.0013672780249440741,True,31                
+       33 +tag_psychological_horror,0.0013139505258808655,True,32        
+       34 +tag_casual,0.0012870316907756345,True,33                      
+       35 +cat_remote_play_on_tablet,0.0012233127689717331,True,34       
+       36 +tag_sci_fi,0.001159893970290371,True,35                       
+       37 +tag_first_person,0.0010205555439086373,True,36                
+       38 +tag_simulation,0.0010199991777142998,True,37                  
+       39 +tag_co_op,0.0010102646340784949,True,38                       
+       40 +tag_action_adventure,0.0010030404045010544,True,39            
+     … +114 lines (ctrl+o to expand)
+  ⎿  Created results/claude/stage3_filter_C2_no_popularity_strict.csv +15
+       1 +feature,reason,kept_instead                                    
+       2 +windows,quasi-constant (0.9997),                               
+       3 +price_extreme,quasi-constant (0.9999),                         
+       4 +edition_dup,quasi-constant (0.9992),                           
+       5 +edition_primary,quasi-constant (0.9995),                       
+       6 +n_editions,quasi-constant (1.0000),                            
+       7 +genre_web_publishing,quasi-constant (0.9990),                  
+       8 +genre_accounting,quasi-constant (0.9997),                      
+       9 +genre_movie,quasi-constant (1.0000),                           
+      10 +genre_documentary,quasi-constant (1.0000),                     
+      11 +genre_episodic,quasi-constant (1.0000),                        
+      12 +genre_short,quasi-constant (1.0000),                           
+      13 +genre_tutorial,quasi-constant (1.0000),                        
+      14 +genre_360_video,quasi-constant (1.0000),                       
+      15 +release_year,|rho|=0.993 with age_days,age_days                
+  ⎿  Updated results/claude/stage3_variants.csv +3
+      11  D_store_page_only,sensitivity: C minus all remaining review-der
+          ived features and Metacritic,33,60,60,hgb,0.6401,0.0046,0.6374,
+          0.7595,0.5491,0.9061
+      12  D_store_page_only,sensitivity: C minus all remaining review-der
+          ived features and Metacritic,33,60,60,lr,,,0.5899,0.7358,0.4922
+          ,0.8971
+      13  D_store_page_only,sensitivity: C minus all remaining review-der
+          ived features and Metacritic,33,60,60,rf,,,0.6148,0.7877,0.5041
+          ,0.905
+      14 +C2_no_popularity_strict,post-hoc check: C minus tag_unknown and
+         + cat_steam_trading_cards,27,80,80,hgb,0.6535,0.0037,0.6478,0.77
+         +42,0.5569,0.909                                                
+      15 +C2_no_popularity_strict,post-hoc check: C minus tag_unknown and
+         + cat_steam_trading_cards,27,80,80,lr,,,0.5837,0.7427,0.4808,0.8
+         +969                                                            
+      16 +C2_no_popularity_strict,post-hoc check: C minus tag_unknown and
+         + cat_steam_trading_cards,27,80,80,rf,,,0.6148,0.7958,0.5008,0.9
+         +057                                                            
+  ⎿  Updated results/claude/stage3_feature_groups.csv +195 -195
+        1 -feature,group,reason,A_all,B_no_review_volume,C_no_popularity,
+          -D_store_page_only                                             
+        2 -required_age,characteristic,,True,True,True,True              
+        3 -price,characteristic,,True,True,True,True                     
+        4 -log_dlc_count,characteristic,,True,True,True,True             
+        5 -windows,characteristic,,True,True,True,True                   
+        6 -mac,characteristic,,True,True,True,True                       
+        7 -linux,characteristic,,True,True,True,True                     
+        8 -log_achievements,characteristic,,True,True,True,True          
+        9 -log_recommendations,review_volume,Steam store 'recommendations
+          -.total' = number of user reviews,True,False,False,False       
+       10 -log_positive,review_volume,SteamSpy positive-review count (sam
+          -e API response as estimated_owners),True,False,False,False    
+       11 -log_negative,review_volume,SteamSpy negative-review count (sam
+          -e API response as estimated_owners),True,False,False,False    
+       12 -log_average_playtime_forever,popularity,SteamSpy playtime: mea
+          -sured from sampled players,True,True,False,False              
+       13 -log_average_playtime_2weeks,popularity,SteamSpy playtime: meas
+          -ured from sampled players,True,True,False,False               
+       14 -log_median_playtime_forever,popularity,SteamSpy playtime: meas
+          -ured from sampled players,True,True,False,False               
+       15 -log_median_playtime_2weeks,popularity,SteamSpy playtime: measu
+          -red from sampled players,True,True,False,False                
+       16 -discount,characteristic,,True,True,True,True                  
+       17 -log_peak_ccu,popularity,"peak concurrent players (SteamSpy, sa
+          -me response as estimated_owners)",True,True,False,False       
+       18 -pct_pos_total,review_other,"% positive reviews (sentiment, not
+          - volume)",True,True,True,False                                
+       19 -log_num_reviews_total,review_volume,total review count (store 
+          -page),True,False,False,False                                  
+       20 -log_num_reviews_recent,review_volume,"review count, last 30 da
+          -ys (store page)",True,False,False,False                       
+       21 -reviews_recovered,review_volume,flag built from review counts 
+          -(pos = neg = 0 but total > 0),True,False,False,False          
+       22 -has_metacritic,review_other,critic coverage (borderline: promi
+          -nent games get reviewed),True,True,True,False                 
+       23 -has_website,characteristic,,True,True,True,True               
+       24 -has_support_email,characteristic,,True,True,True,True         
+       25 -has_notes,characteristic,,True,True,True,True                 
+       26 -no_reviews,review_volume,flag: positive + negative == 0,True,F
+          -alse,False,False                                              
+       27 -is_free,characteristic,,True,True,True,True                   
+       28 -price_extreme,characteristic,,True,True,True,True             
+       29 -has_playtime,popularity,flag: SteamSpy has playtime data (only
+          - ~10% of games; needs enough players),True,True,False,False   
+       30 -edition_dup,characteristic,,True,True,True,True               
+       31 -edition_primary,characteristic,,True,True,True,True           
+       32 -n_editions,characteristic,,True,True,True,True                
+       33 -release_year,characteristic,,True,True,True,True              
+       34 -release_month,characteristic,,True,True,True,True             
+       35 -release_dow,characteristic,,True,True,True,True               
+       36 -age_days,characteristic,,True,True,True,True                  
+       37 -recent_release,characteristic,,True,True,True,True            
+       38 -log_rv_count,review_volume,number of sampled Zenodo reviews (c
+          -apped at 100),True,False,False,False                          
+       39 -rv_pct_up,review_other,% positive among sampled reviews,True,T
+          -rue,True,False                                                
+       40 -rv_mean_playtime_at_review,popularity,reviewers' playtime (pla
+          -yer activity),True,True,False,False                           
+     … +350 lines (ctrl+o to expand)
+  ⎿  … +4 files changed
+     data/processed/claude/predictions/3_C2_no_popularity_strict_k80__hgb.p
+     arquet
+     data/processed/claude/predictions/3_C2_no_popularity_strict_k80__lr.pa
+     rquet
+     data/processed/claude/predictions/3_C2_no_popularity_strict_k80__rf.pa
+     rquet
+     +1 more
+
+● Monitor event: "strict-C extra variant run"
+  [22:38:25]   stage 3 fold 2/5 done
+
+● Monitor event: "strict-C extra variant run"
+  [22:38:50]   stage 3 fold 3/5 done
+
+● Monitor event: "strict-C extra variant run"
+  [22:39:16]   stage 3 fold 4/5 done
+
+● Monitor event: "strict-C extra variant run"
+  [22:39:39]   stage 3 fold 5/5 done
+
+● Monitor event: "strict-C extra variant run"
+  [22:40:04] stage3 C2_no_popularity_strict k=80 hgb test F1=0.6478
+
+● Monitor event: "strict-C extra variant run"
+  [22:40:28] stage3 C2_no_popularity_strict k=80 lr test F1=0.5837
+
+● Monitor event: "strict-C extra variant run"
+  [22:40:59] stage3 C2_no_popularity_strict k=80 rf test F1=0.6148
+
+● Monitor event: "strict-C extra variant run"
+  PEAK_RSS 1991768 KB, 217.36 s, exit 0
+
+● All runs are done. Writing the findings file:
+
+● Write(results/claude/stage3_popularity_findings.md)
+  ⎿  Wrote 135 lines to results/claude/stage3_popularity_findings.md
+      1 # Stage 3: feature selection and the popularity question
+      2 
+      3 All numbers below come from `results/claude/stage3_*.csv` and are
+         produced by
+      4 `uv run python -m steam_success.claude.run_all --stages 3 --extra
+        ` followed by
+      5 `uv run python -m steam_success.claude.stage3_report`.
+      6 The **main metric is binary F1** on the successful class. Every d
+        ecision was made with **5-fold CV on
+      7 the training split** (65,033 games). The five folds are **identic
+     … +129 lines (~12 KB) (ctrl+o to expand)
+
+● Monitor event: "stage 0-3 run (capped) progress"
+  [Monitor expired after 30m with 10 events delivered. Re-arm it if you still 
+  need the watch.]
+
+● Stage 3 is done. CV F1 on the training split drops from 0.788 with all
+  features, to 0.728 without review-volume features, to 0.657 without any
+  popularity measures. All five folds agree, and the folds are identical for
+  every variant.
+
+  Correction applied: stage 2 now builds on cleaning step 1g (not the rejected
+  1h). Its numbers barely moved: CV F1 0.789, test 0.790.
+
+  Do the ownership estimates come from review counts?
+
+  I could not verify that.
+  - Verified: estimated_owners is SteamSpy's estimate. The scraper behind the
+    Kaggle dataset reads it from the same SteamSpy API response as positive,
+    negative, peak_ccu, playtime and tags. That shared source is the solid
+    reason to treat those columns as popularity measures.
+  - Verified: since April 2018, SteamSpy produces owner counts with a model
+    whose inputs it never published.
+  - Unverified: whether review counts are one of those inputs. No source I could
+    reach says so, and the key blog post returned an access error. The README's
+    statement that owner estimates are "commonly derived from review counts"
+    should be reworded.
+  - What our data shows: owners are not a fixed multiple of reviews. Games with
+    the same review count spread over 6–7 owner bins, and owners per review
+    range from 32 to 721 (5th–95th percentile). The association is still strong
+    (rank correlation 0.59).
+  - Bonus check: all 13,656 "0 - 0" rows are what the scraper writes when
+    SteamSpy returns nothing. This confirms Phase One was right to treat them as
+    missing labels.
+
+  The three feature sets
+
+  Variant: A: all features
+  What's removed: nothing
+  CV F1 ± SE: 0.788 ± 0.003
+  Change vs A (paired, same folds): —
+  Test F1 (main model): 0.792
+  ────────────────────────────────────────
+  Variant: B: no review volume
+  What's removed: 13 review counts and anything computed from them, such as
+    reviews per year and the confidence-adjusted positive ratio
+  CV F1 ± SE: 0.728 ± 0.004
+  Change vs A (paired, same folds): −0.060 ± 0.002
+  Test F1 (main model): 0.737
+  ────────────────────────────────────────
+  Variant: C: no popularity
+  What's removed: B plus 12 more: peak concurrent players, SteamSpy playtime,
+    tag vote counts, helpful-vote counts
+  CV F1 ± SE: 0.657 ± 0.004
+  Change vs A (paired, same folds): −0.131 ± 0.005
+  Test F1 (main model): 0.645
+
+  Every feature's group and the reason it was excluded are listed in the
+  findings file.
+
+  What it means
+
+  - Game characteristics alone carry real signal. Variant C keeps about 75% of
+    the full model's improvement over a trivial "everything is successful"
+    classifier. Its strongest features are time on the market, the publisher's
+    track record, price, number of languages, DLC count, and single- or
+    multi-player tags.
+  - Popularity measures add about +0.13 F1. When review counts are removed, the
+    model switches to peak players and tag votes, which become B's top two
+    features. So the review-only drop of 0.06 understates how much reviews are
+    worth.
+  - C still contains some popularity. Its 2nd and 4th features are popularity
+    effects too:
+    - "game has no tags": almost all of these are games SteamSpy had no data
+      for.
+    - "has trading cards": Valve only grants these to games that meet its
+      player-engagement thresholds.
+
+    Removing both changes F1 by only −0.003, so this is a caveat, not a big
+    effect. The model can still partly infer "no tags" from all the tag columns
+    being zero.
+  - Selection shrinks the model but doesn't raise F1. It cuts from about 175 to
+    60 features in every variant at no cost. Scores were flat from 60 features
+    up.
+
+  Decision needed before stage 4
+
+  Which feature set is the final pipeline depends on how you frame the task:
+  - A estimates SteamSpy's own figure from signals that come from the same
+    source.
+  - C answers the Phase One question of what makes a game successful.
+
+  I'd lean towards C as the main pipeline, with A reported as an upper bound. If
+  you choose C, I'll recompute the baseline without the same popularity
+  columns. Otherwise the improvement table would show a meaningless −0.12 drop.
+  I'd avoid B: it removes review counts but keeps peak players, which comes from
+  the same SteamSpy response as the label.
+
+  Running cost
+
+  After your warning I stopped the first run, which was using about 6 GB of RAM
+  and all CPU cores. Runs now use at most 4 of the 8 cores, at low priority,
+  under a 6 GB memory limit. Peak memory was 2.2 GB, and stages 2–3 took 18
+  minutes. Earlier stages' results are unchanged.
+
+  Everything is in results/claude/; the detailed write-up with sources is
+  stage3_popularity_findings.md. I've stopped here: which feature set should
+  stage 4 use?
+
+  Sources: Kaggle dataset · Steam Games Scraper · SteamSpy About · Engadget 2018
+  · Galyonkin, Medium (inaccessible) · Steamworks trading cards
+
+● Monitor event: "stages 2-3 progress"
+  [Monitor expired after 30m with 17 events delivered. Re-arm it if you still 
+  need the watch.]
+
+● That notice was just an old progress watcher timing out. Nothing is running
+  now. Stage 3 is complete, and I'm waiting for your choice of feature set (A,
+  C, or something else) before starting stage 4.
+
+❯ are you still waiting on something to finish or are you ready to move on to   
+  stage 4? if you're ready, this isn't permission to move on, i'm just          
+  inquiring because i see there are still processes you are "waiting" for.      
+
+  Called t3-code, ran 1 shell command (ctrl+o to expand)
+
+● One leftover was still running: the log watcher I started for the extra stage
+  3 run, which never exits on its own. Stopping it now.
+
+● Stop Task
+  ⎿  tail -n +1 -f /tmp/p2/run_extra.log | grep --line-buffered -E "stage 3
+     fold|stage3 .* test F1|Traceback|Error|Killed|PEAK_RSS" · stopped
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'm not waiting on anything, and nothing is running now. All the stage 3 work
+  finished; the "waiting" you saw was a leftover log watcher from the extra
+  stage 3 run. It only read the log file and kept running after the job ended.
+  I've stopped it and checked that no pipeline or watcher processes remain.
+
+  I'm ready for stage 4 once you choose the feature set (A, C, or another). I
+  won't start until you say so.
+
+❯ keep feature set A. our goal is to maximize F1 without overfitting or         
+  introducing data leakage. our original prediction task explicitly allows      
+  historical data,  ncluding player reviews and ratings, so i don't see a       
+  sufficient justification for  xcluding popularity indicators.                 
+                                                                                
+  keep the results from B and C as supplementary experiments to demonstrate how 
+  dependent our model is on popularity indicators. document our reasoning for   
+  retaining A despite these findings.                                           
+                                                                                
+  continue with stage 4 and report back before stage 5. keep the same resource  
+  restrictions.                                                                 
+
+  Read 1 file (ctrl+o to expand)
+
+● Stage 4 will redo feature selection inside each CV fold and compare all
+  candidate models on those same folds, with the threshold tuned out-of-fold and
+  the test set left for stage 5. Next I'll set up the random search over
+  gradient boosting, plus the logistic regression and random forest grids. 
+  · summary
+
+● Write(src/steam_success/claude/stage4_modeling.py)
+  ⎿  Wrote 289 lines to src/steam_success/claude/stage4_modeling.py
+       1 """Stage 4 -- Modeling (feature set A, chosen in stage 3).
+       2 
+       3 Goal: maximise F1 without overfitting or leakage. The TEST SET I
+         S NOT USED in this stage;
+       4 everything is decided on 5-fold CV of the training split, and th
+         e final evaluation happens
+       5 in stage 5.
+       6 
+       7 Protocol
+       8 --------
+     … +281 lines (ctrl+o to expand)
+
+● Bash(python3 - <<'EOF'
+      p="src/steam_success/claude/run_all.py"…)
+  ⎿               step model  baseline_f1  new_f1   delta
+               notes
+              cleaning   hgb       0.7655  0.7645 -0.0010          stage1 1
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated results/claude/improvement_table.csv +3 -9
+       1  step,model,baseline_f1,new_f1,delta,notes
+       2  cleaning,hgb,0.7655,0.7645,-0.001,stage1 1g_edition_flags
+       3  transformation,hgb,0.7655,0.7897,0.0242,stage2 2f_target_encodi
+          ng
+       4 -feature_selection[A_all],hgb,0.7655,0.7915,0.026,"k=60, 60 feat
+         -ures"                                                          
+       5 -feature_selection[B_no_review_volume],hgb,0.7655,0.737,-0.0285,
+         -"k=60, 60 features"                                            
+       6 -feature_selection[C_no_popularity],hgb,0.7655,0.6452,-0.1203,"k
+         -=60, 60 features"                                              
+       4 +feature_selection,hgb,0.7655,0.7915,0.026,"variant A_all, k=60,
+         + 60 features"                                                  
+       5  cleaning,lr,0.7124,0.6633,-0.0491,stage1 1g_edition_flags
+       6  transformation,lr,0.7124,0.7682,0.0558,stage2 2f_target_encodin
+          g
+       9 -feature_selection[A_all],lr,0.7124,0.7632,0.0508,"k=60, 60 feat
+         -ures"                                                          
+      10 -feature_selection[B_no_review_volume],lr,0.7124,0.6855,-0.0269,
+         -"k=60, 60 features"                                            
+      11 -feature_selection[C_no_popularity],lr,0.7124,0.5927,-0.1197,"k=
+         -60, 60 features"                                               
+       7 +feature_selection,lr,0.7124,0.7632,0.0508,"variant A_all, k=60,
+         + 60 features"                                                  
+       8  cleaning,rf,0.7583,0.7583,0.0,stage1 1g_edition_flags
+       9  transformation,rf,0.7583,0.781,0.0227,stage2 2f_target_encoding
+      14 -feature_selection[A_all],rf,0.7583,0.7801,0.0218,"k=60, 60 feat
+         -ures"                                                          
+      15 -feature_selection[B_no_review_volume],rf,0.7583,0.7173,-0.041,"
+         -k=60, 60 features"                                             
+      16 -feature_selection[C_no_popularity],rf,0.7583,0.6256,-0.1327,"k=
+         -60, 60 features"                                               
+      10 +feature_selection,rf,0.7583,0.7801,0.0218,"variant A_all, k=60,
+         + 60 features"                                                  
+  ⎿  Created results/claude/supplementary_popularity_table.csv +16
+       1 +step,baseline_f1,new_f1,delta,model,k,description              
+       2 +feature_selection[A_all],0.7655,0.7915,0.026,hgb,60,all eligibl
+         +e features                                                     
+       3 +feature_selection[B_no_review_volume],0.7655,0.737,-0.0285,hgb,
+         +60,A minus review counts and features derived from review volum
+         +e                                                              
+       4 +feature_selection[C_no_popularity],0.7655,0.6452,-0.1203,hgb,60
+         +,"B minus peak CCU, playtime, tag votes and other direct popula
+         +rity indicators"                                               
+       5 +feature_selection[D_store_page_only],0.7655,0.6374,-0.1281,hgb,
+         +60,sensitivity: C minus all remaining review-derived features a
+         +nd Metacritic                                                  
+       6 +feature_selection[C2_no_popularity_strict],0.7655,0.6478,-0.117
+         +7,hgb,80,post-hoc check: C minus tag_unknown and cat_steam_trad
+         +ing_cards                                                      
+       7 +feature_selection[A_all],0.7124,0.7632,0.0508,lr,60,all eligibl
+         +e features                                                     
+       8 +feature_selection[B_no_review_volume],0.7124,0.6855,-0.0269,lr,
+         +60,A minus review counts and features derived from review volum
+         +e                                                              
+       9 +feature_selection[C_no_popularity],0.7124,0.5927,-0.1197,lr,60,
+         +"B minus peak CCU, playtime, tag votes and other direct popular
+         +ity indicators"                                                
+      10 +feature_selection[D_store_page_only],0.7124,0.5899,-0.1225,lr,6
+         +0,sensitivity: C minus all remaining review-derived features an
+         +d Metacritic                                                   
+      11 +feature_selection[C2_no_popularity_strict],0.7124,0.5837,-0.128
+         +7,lr,80,post-hoc check: C minus tag_unknown and cat_steam_tradi
+         +ng_cards                                                       
+      12 +feature_selection[A_all],0.7583,0.7801,0.0218,rf,60,all eligibl
+         +e features                                                     
+      13 +feature_selection[B_no_review_volume],0.7583,0.7173,-0.041,rf,6
+         +0,A minus review counts and features derived from review volume
+      14 +feature_selection[C_no_popularity],0.7583,0.6256,-0.1327,rf,60,
+         +"B minus peak CCU, playtime, tag votes and other direct popular
+         +ity indicators"                                                
+      15 +feature_selection[D_store_page_only],0.7583,0.6148,-0.1435,rf,6
+         +0,sensitivity: C minus all remaining review-derived features an
+         +d Metacritic                                                   
+      16 +feature_selection[C2_no_popularity_strict],0.7583,0.6148,-0.143
+         +5,rf,80,post-hoc check: C minus tag_unknown and cat_steam_tradi
+         +ng_cards                                                       
+  ⎿  Updated src/steam_success/claude/run_all.py +22 -5
+      26  from steam_success.claude import stage1_cleaning as S1
+      27  from steam_success.claude import stage2_transformation as S2
+      28  from steam_success.claude import stage3_feature_selection as S3
+      29 +from steam_success.claude import stage4_modeling as S4         
+      30  
+      31  R = C.RESULTS_DIR
+      32  
+     ...
+      160      S3.group_table(cols).to_csv(R / "stage3_feature_groups.csv
+           ", index=False)
+      161  
+      162  
+      163 +MAIN_VARIANT = "A_all"  # team decision (2026-12-12): keep pop
+          +ularity indicators; B/C are supplementary                     
+      164 +                                                              
+      165 +                                                              
+      166  def improvement_table() -> pd.DataFrame:
+      163 -    """Baseline vs cumulative state after each preparation ste
+          -p, every model, test F1."""                                   
+      167 +    """Baseline vs cumulative state after each preparation ste
+          +p, every model, test F1.                                      
+      168 +                                                              
+      169 +    Main table uses feature set A. B and C (stage 3 popularity
+          + experiments) go to                                           
+      170 +    supplementary_popularity_table.csv with the same baseline,
+          + for reference only.                                          
+      171 +    """                                                       
+      172      s0 = pd.read_csv(R / "stage0_baseline.csv")
+      173      s1 = pd.read_csv(R / "stage1_cleaning.csv")
+      174      s2 = pd.read_csv(R / "stage2_transformation.csv")
+      175      s3 = pd.read_csv(R / "stage3_variants.csv") if (R / "stage
+           3_variants.csv").exists() else None
+      168 -    rows = []                                                 
+      176 +    rows, supp = [], []                                       
+      177      for m in C.MODEL_NAMES:
+      178          base = s0[s0.model == m].f1.iloc[0]
+      179          steps = [("cleaning", s1[(s1.model == m) & s1.chosen].
+           iloc[0], f"stage1 {S1.CHOSEN}"),
+      180                   ("transformation", s2[(s2.model == m) & s2.ch
+           osen].iloc[0], f"stage2 {S2.CHOSEN}")]
+      181          if s3 is not None:
+      174 -            for v in S3.VARIANTS:                             
+      175 -                r = s3[(s3.model == m) & (s3.variant == v)].il
+          -oc[0]                                                         
+      176 -                steps.append((f"feature_selection[{v}]", r, f"
+          -k={r.k}, {r.n_features} features"))                           
+      182 +            r = s3[(s3.model == m) & (s3.variant == MAIN_VARIA
+          +NT)].iloc[0]                                                  
+      183 +            steps.append(("feature_selection", r, f"variant {M
+          +AIN_VARIANT}, k={r.k}, {r.n_features} features"))             
+      184 +            for v in s3.variant.unique():                     
+      185 +                rv = s3[(s3.model == m) & (s3.variant == v)].i
+          +loc[0]                                                        
+      186 +                row = evaluate.improvement_row(f"feature_selec
+          +tion[{v}]", base, rv.f1)                                      
+      187 +                supp.append({**row, "model": m, "k": rv.k, "de
+          +scription": rv.description})                                  
+     … +21 lines (ctrl+o to expand)
+● Main and supplementary tables are split as agreed. Next I'll smoke-test stage
+  4 under the same resource caps, which also builds the fold matrices the real
+  run will reuse. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● A small bug: logistic regression stores its iteration count as an array. The
+  fold matrices are already cached, so the rerun is quick.
+
+● Bash(sed -i 's/        n_iter.append(int(getattr(m, "n_iter_", 0)))/
+      n_iter.append(int(np.max(getattr(m, "n_iter_", 0))))/'
+      src/steam_success/claude/stage4_mo…)
+  ⎿  41 candidates
+     [23:05:17]   [smoke] hgb_default              F1@0.5=0.7882  F1@tuned=
+     0.7923±0.0021  AP=0.8834  (3.2s)
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated src/steam_success/claude/stage4_modeling.py +1 -1
+      161      for fit_idx, val_idx, X_fit, X_val in folds:
+      162          m = clone(est)
+      163          oof[val_idx] = C.fit_predict_proba(m, family, X_fit, y
+           [fit_idx], [X_val])[0]
+      164 -        n_iter.append(int(getattr(m, "n_iter_", 0)))          
+      164 +        n_iter.append(int(np.max(getattr(m, "n_iter_", 0))))  
+      165      return oof, n_iter
+      166  
+      167  
+
+● Everything works end to end: about 2 GB peak memory, and the full run should
+  take around 13 minutes. Launching stage 4 with the same caps:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Stage 4 is running (about 13 minutes). Meanwhile I'm recording the team's
+  decision to keep feature set A in the findings document.
+
+● Update(results/claude/stage3_popularity_findings.md)
+  ⎿  Added 28 lines, removed 11 lines
+      111     response as the label. That is a legitimate *nowcasting* ta
+           sk (estimate owners from public signals). It
+      112     is not the "what makes a game successful" question in the P
+           hase One report.
+      113  
+      114 -## 5. Decision needed before stage 4                          
+      114 +## 5. Decision: keep feature set A (team decision, 2026-12-12)
+      115  
+      116 -Which feature set defines the final pipeline is a question abo
+          -ut how the task is framed, not something                      
+      117 -statistics can decide:                                        
+      116 +Claude presented A, B and C and leaned towards C as the main p
+          +ipeline. **The team chose A** and keeps B, C, C2              
+      117 +and D as **supplementary experiments** that show how much the 
+          +model depends on popularity indicators                        
+      118 +(`results/claude/supplementary_popularity_table.csv`). The rea
+          +soning:                                                       
+      119  
+      119 -* **A** (post-launch estimation): best F1 (0.788 CV). The head
+          -line number is inflated in meaning, because                   
+      120 -  inputs and label share a source.                            
+      121 -* **C** (or C2) (success from game characteristics): CV F1 0.6
+          -57. It answers the Phase One objective.                       
+      122 -  **If C is chosen, the baseline must be recomputed** on the r
+          -aw columns minus the same popularity columns.                 
+      123 -  Otherwise the improvement table compares a popularity-free m
+          -odel with a baseline that has popularity                      
+      124 -  features, which shows a meaningless −0.12 "regression".     
+      125 -* B is not recommended as the final set: it removes review cou
+          -nts but keeps peak CCU, which comes from the                  
+      126 -  same SteamSpy response as the label.                        
+      120 +1. **The task definition allows it.** The Phase One report def
+          +ines the task as predicting success "based on                 
+      121 +   its characteristics and available historical data" and list
+          +s "player reviews, ratings and estimated                      
+      122 +   ownership data" among the factors to analyse. Reviews and r
+          +atings are part of the stated inputs. The task                
+      123 +   is to classify games that are already on the store, not to 
+          +forecast success before launch.                               
+      124 +2. **The goal is maximum F1 without overfitting or leakage, an
+          +d A meets the leakage criterion.** Leakage                    
+      125 +   means using information that would not be available when pr
+          +edicting, or information computed from the                    
+      126 +   label. None of the A features is computed from `estimated_o
+          +wners`; label-derived columns are blocked by                  
+      127 +   `assert_no_label_leak`. All features are available at the 2
+          +025-03-13 snapshot, since Zenodo reviews                      
+      128 +   written after the snapshot are removed in stage 2. Everythi
+          +ng learned from data is fitted on training                    
+      129 +   rows only.                                                 
+      130 +3. **A shared source is not leakage, but it is documented.** R
+          +eview counts, peak CCU, playtime and tags come                
+      131 +   from the same SteamSpy response as the label (verified). Wh
+          +ether SteamSpy's estimate uses review counts is               
+      132 +   **unverified**. The B/C/D experiments measure what this dep
+          +endence costs: −0.060 CV F1 without review                    
+      133 +   volume, −0.131 without any popularity measures. Those resul
+          +ts are reported next to the main result and                   
+      134 +   not hidden.                                                
+      135 +4. **How to read the result.** A's F1 is the accuracy of class
+          +ifying games against SteamSpy's ≥ 50,000-owner                
+      136 +   threshold from public signals available at the snapshot. It
+          + should not be read as "how well game design                  
+      137 +   predicts commercial success". That question is answered by 
+          +variant C (CV F1 0.657, ROC-AUC 0.92), which we               
+      138 +   report as a supplementary result.                          
+      139  
+      140 +Consequences for the remaining stages:                        
+      141 +- The improvement table uses A.                               
+      142 +- Stage 4 tunes models on A.                                  
+      143 +- Stage 5 reports A, and re-checks B and C with the final mode
+          +l configuration as supplementary evidence.                    
+      144 +                                                              
+      145  ## Sources
+      146  
+      147  - Kaggle dataset metadata (public API), artermiloff/steam-game
+           s-dataset: <https://www.kaggle.com/datasets/artermiloff/steam-
+           games-dataset>
+
+● Stage 4 is still running; the decision and its reasoning are recorded in
+  stage3_popularity_findings.md §5. I'll report once the run finishes. · summary
+
+  Called t3-code (ctrl+o to expand)
+
+● Waiting for stage 4 to finish.
+
+● Background command "Wait for stage 4 to finish and show log" completed (exit
+  code 0)
+
+  Searched for 1 pattern, ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● Write(results/claude/stage4_modeling.md)
+  ⎿  Wrote 52 lines to results/claude/stage4_modeling.md
+      1 # Stage 4: Modeling (feature set A, 60 features)
+      2 
+      3 Produced by `uv run python -m steam_success.claude.run_all --stag
+        es 4`, using `src/steam_success/claude/stage4_modeling.py`.
+      4 Raw results are in `stage4_candidates.csv`, and the chosen model 
+        spec is in `stage4_final_model.json`. The out-of-fold probabiliti
+        es are in
+      5 `data/processed/claude/stage4_oof_seed42.parquet`. **The test set
+         was not used in this stage.**
+      6 
+     … +46 lines (ctrl+o to expand)
+
+● Stage 4 is done. The chosen model is a tuned gradient-boosting model (HGB)
+  with a decision threshold of 0.764, at CV F1 0.794 on the training split. The
+  test set wasn't touched in this stage. I've stopped here before stage 5.
+
+  How models were compared:
+  - Folds: the same five as stage 3, with feature selection redone inside each
+    fold.
+  - Candidates (41): default HGB, 24 random-search HGB settings, 8 logistic
+    regression, 8 random forest and 2 averaging ensembles.
+  - Threshold: each fold is scored with a threshold chosen on the other four
+    folds, so threshold tuning can't inflate the score.
+  - Check on fresh folds: because 41 candidates were compared, the leaders were
+    re-scored on an independent second set of five folds.
+  - Simplicity rule: a tuned model or ensemble had to beat the simpler option by
+    more than one standard error on both fold sets.
+
+  ┌──────────────────────────┬──────────────────┬─────────────────┬────────┐
+  │          Model           │ CV F1, stage 3   │  CV F1, fresh   │  Mean  │
+  │                          │      folds       │      folds      │        │
+  ├──────────────────────────┼──────────────────┼─────────────────┼────────┤
+  │ Tuned HGB (chosen)       │ 0.7946           │ 0.7932          │ 0.7939 │
+  ├──────────────────────────┼──────────────────┼─────────────────┼────────┤
+  │ Default HGB              │ 0.7923           │ 0.7898          │ 0.7910 │
+  ├──────────────────────────┼──────────────────┼─────────────────┼────────┤
+  │ Best HGB on the stage 3  │ 0.7949           │ 0.7911          │ 0.7930 │
+  │ folds                    │                  │                 │        │
+  ├──────────────────────────┼──────────────────┼─────────────────┼────────┤
+  │ HGB + RF + LR ensemble   │ 0.7916           │ 0.7903          │ 0.7909 │
+  ├──────────────────────────┼──────────────────┼─────────────────┼────────┤
+  │ Best random forest       │ 0.7889           │ 0.7873          │ 0.7881 │
+  ├──────────────────────────┼──────────────────┼─────────────────┼────────┤
+  │ Best logistic regression │ 0.7688           │ 0.7671          │ 0.7679 │
+  └──────────────────────────┴──────────────────┴─────────────────┴────────┘
+
+  What I found:
+  - Model type matters more than tuning. HGB beats random forest by about 0.006
+    and logistic regression by about 0.025. All 25 HGB settings land between
+    0.789 and 0.795.
+  - Tuning gains little, but consistently. The chosen model beats default HGB by
+    +0.0024 ± 0.0018 on the stage 3 folds and +0.0034 ± 0.0009 on the fresh
+    folds.
+  - The threshold matters more than class weights.
+    - With balanced class weights, F1 at the usual 0.5 cutoff drops to 0.763,
+      because the weights push probabilities upwards.
+    - Once the threshold is tuned, weighted and unweighted models score the
+      same.
+    - For default HGB, lowering the threshold to 0.40 alone raises F1 from 0.788
+      to 0.792.
+  - The threshold is stable. The best threshold per fold ranges only from 0.763
+    to 0.769.
+  - The fresh folds caught a lucky winner. The best setting on the stage 3 folds
+    dropped from 0.795 to 0.791 on the fresh folds, while the chosen one held
+    at 0.793.
+  - Ensembles don't help. HGB + RF only ties the chosen model, and adding
+    logistic regression lowers the score, so the single model is kept.
+
+  Chosen settings: learning rate 0.119, up to 63 leaves per tree, at least 50
+  games per leaf, L2 penalty 2.7, half the features considered per split,
+  balanced class weights, early stopping (about 98 trees), threshold 0.764.
+
+  What to expect on the test set: about 0.79–0.80. The test F1 has a sampling
+  error of roughly ±0.005, so the +0.003 gain from tuning may not show up there.
+
+  Running cost: 16 minutes, peak memory 2 GB, same limits as before (4 cores,
+  low priority, 6 GB cap). Nothing is still running.
+
+  Also done:
+  - Recorded the team's reasoning for keeping feature set A in §5 of
+    stage3_popularity_findings.md.
+  - Narrowed improvement_table.csv to feature set A. Feature sets B and C now
+    live in supplementary_popularity_table.csv.
+  - The full stage 4 write-up is in stage4_modeling.md.
+
+  One oddity to flag: in the improvement table, logistic regression scores
+  −0.049 after cleaning. That's because the fixed baseline logistic regression
+  has no scaling, and cleaning step 1e removed Phase One's winsorized copies,
+  which were the only bounded columns it could use. Transformation restores it
+  (+0.056 over baseline).
+
+  Stage 5 plan:
+  1. Fit the chosen model and threshold on the full training split and score the
+     fixed test set once.
+  2. Report confidence intervals and the comparison with the baseline.
+  3. Run sanity checks:
+     - a shuffled-label run
+     - a leakage audit
+     - a check of how sensitive F1 is to the threshold
+  4. Do an error analysis.
+  5. Re-run feature sets B and C with the final model settings as supplementary
+     results.
+
+  Should I go ahead with stage 5?
+
+❯ sounds good, continue with stage 5 as proposed. for the error analysis, i'd   
+  like to see some concrete examples of games we incorrectly classified, both   
+  false positives and false negatives, and investigate why the model might have 
+  gotten them wrong. also include a confusion matrix and report precision and   
+  recall alongside F1.                                                          
+                                                                                
+  keep the same resource restrictions and report back when you're done. don't   
+  run direct LLM predictions yet.                                               
+
+● Starting stage 5. It will make two charts (the confusion matrix and an
+  F1-vs-threshold curve), so I'll load the chart-design guidance first.
+
+● Skill(dataviz)
+  ⎿  Loaded skill
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The PNG charts will use the guidance's palette, a blue scale for the confusion
+  matrix and the first three validated colours for the precision, recall and F1
+  lines. I'm writing the stage 5 module next. · summary
+
+● Write(src/steam_success/claude/stage5_testing.py)
+  ⎿  Wrote 430 lines to src/steam_success/claude/stage5_testing.py
+       1 """Stage 5 -- Testing: final evaluation on the fixed test set, c
+         hecks, and error analysis.
+       2 
+       3 The final model (stage 4 spec: tuned HGB + threshold, feature se
+         t A, k = 60) is fitted ONCE
+       4 on the full training split and scored ONCE on the fixed test spl
+         it. Nothing here feeds back
+       5 into a modelling decision; the threshold-sensitivity curve on th
+         e test set is reported for
+       6 transparency only (the threshold was fixed in stage 4 from train
+     … +425 lines (~23 KB) (ctrl+o to expand)
+
+● Bash(python3 - <<'EOF'
+      p="src/steam_success/claude/run_all.py"…)
+  ⎿  30:from steam_success.claude import stage5_testing as S5
+     228:        summary = S5.run(transform_state)
+     1a_drop_unlabelled__hgb.parquet
+     … +49 lines (ctrl+o to expand)
+  ⎿  Updated src/steam_success/claude/run_all.py +4
+      27  from steam_success.claude import stage2_transformation as S2
+      28  from steam_success.claude import stage3_feature_selection as S3
+      29  from steam_success.claude import stage4_modeling as S4
+      30 +from steam_success.claude import stage5_testing as S5          
+      31  
+      32  R = C.RESULTS_DIR
+      33  
+     ...
+      224          decision = S4.run(transform_state)
+      225          C.log(f"stage 4 chosen: {decision['chosen']}  threshol
+           d={decision['threshold']:.3f}  "
+      226                f"CV F1 (cross-fitted thr)={decision['cv_f1_tune
+           d_seed42']:.4f}")
+      227 +    if 5 in a.stages:                                         
+      228 +        summary = S5.run(transform_state)                     
+      229 +        C.log(f"stage 5 final test metrics: {summary['final_te
+          +st_metrics']}")                                               
+      230      if {0, 1, 2} <= set(a.stages) or (R / "stage2_transformati
+           on.csv").exists():
+      231          print(improvement_table().to_string(index=False))
+      232  
+
+  Called t3-code, ran 2 shell commands (ctrl+o to expand)
+
+● Stage 5 is running at the same limits (4 cores, low priority, 6 GB cap). I'll
+  check the results when it finishes.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Stage 5 has just started (about 1.3 GB so far). I'll report when it finishes.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Still building the features (11 seconds in). The background watcher will let
+  me know when the run ends.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Stage 5 finished cleanly (6.5 minutes, 2.1 GB peak). Final test F1 is 0.794.
+  Gathering the results:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Background command "Wait for stage 5 to finish or fail" completed (exit code
+  0)
+● The leakage checks pass, but one result needs investigating before I report
+  it: the shuffled-label model scores test AUC 0.40, noticeably below chance
+  (0.5). First, the error analysis output:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'm checking whether the 0.40 AUC on shuffled labels is a real issue or just
+  chance, by rerunning with five more shuffle seeds (about 2–3 minutes). 
+  · summary
+
+● Bash(cd /home/kc/comp333 && cat > /tmp/p2/shuffle_seeds.py <<'EOF'
+      import json, pandas as pd…)
+  ⎿  [00:07:40] seed 3: {'shuffle_seed': 3, 'test_f1_at_chosen_threshold':
+     0.0, 'test_auc': 0.4338, 'best_test_f1_any_threshold': 0.2556, 'all_po
+     sitive_f1': 0.2613}
+     … +15 lines (ctrl+o to expand)
+  ⎿  Created results/claude/stage5_shuffled_labels_seeds.csv +7
+      1 +shuffle_seed,test_f1_at_chosen_threshold,test_auc,best_test_f1_a
+        +ny_threshold,all_positive_f1                                    
+      2 +42,0.0,0.3995,0.2552,0.2613                                     
+      3 +1,0.0,0.4403,0.2552,0.2613                                      
+      4 +2,0.0,0.4902,0.2595,0.2613                                      
+      5 +3,0.0,0.4338,0.2556,0.2613                                      
+      6 +4,0.0,0.4546,0.2566,0.2613                                      
+      7 +5,0.0,0.4834,0.2584,0.2613                                      
+
+● All six shuffled runs scored below 0.5 AUC, which is unlikely by chance, so
+  something systematic may be inflating or skewing the scores. I'll rerun the
+  shuffled check without the developer track-record features and with default
+  HGB class weights to find the cause. · summary
+
+● Bash(cat > /tmp/p2/shuffle_diag.py <<'EOF'
+      import numpy as np, pandas as pd…)
+  ⎿  [00:09:31] tuned, no TE seed 1: AUC 0.4699
+     [00:09:49] tuned, no TE seed 2: AUC 0.5265
+     [00:10:06] default HGB, with TE seed 42: AUC 0.4764
+     … +11 lines (ctrl+o to expand)
+  ⎿  Created results/claude/stage5_shuffled_labels_diagnosis.csv +10
+       1 +config,seed,test_auc                                           
+       2 +"tuned, no TE",42,0.4139                                       
+       3 +"tuned, no TE",1,0.4699                                        
+       4 +"tuned, no TE",2,0.5265                                        
+       5 +"default HGB, with TE",42,0.4764                               
+       6 +"default HGB, with TE",1,0.4768                                
+       7 +"default HGB, with TE",2,0.5841                                
+       8 +"default HGB, no TE",42,0.5052                                 
+       9 +"default HGB, no TE",1,0.4547                                  
+      10 +"default HGB, no TE",2,0.5683                                  
+
+● Without class weights the shuffled AUC scatters around 0.5, and removing
+  track-record features changes nothing, so there's no label leak; the below-0.5
+  tendency only shows up with the tuned balanced weights and remains
+  unexplained. I'm checking the two charts next. · summary
+
+  Read 2 files (ctrl+o to expand)
+
+● Both charts render cleanly, with no overlapping labels. Writing the stage 5
+  report:
+
+● Write(results/claude/stage5_testing.md)
+  ⎿  Wrote 153 lines to results/claude/stage5_testing.md
+       1 # Stage 5: Testing (final model on the fixed test set)
+       2 
+       3 Produced by `uv run python -m steam_success.claude.run_all --sta
+         ges 5` (`src/steam_success/claude/stage5_testing.py`).
+       4 The final model was fitted **once** on the full training split (
+         65,033 games) and scored **once** on the fixed
+       5 test split (16,259 games, `data/splits/test_appids.csv`).
+       6 
+       7 **What the final model is:**
+       8 - Data: stage 1 cleaning and stage 2 transformation.
+     … +145 lines (ctrl+o to expand)
+
+● Bash(cd /home/kc/comp333/results/claude && python3 - <<'EOF'
+      p="stage5_testing.md"; s=open(p).read()…)
+  ⎿  nothing running
+     figures
+     final_results.csv
+     … +36 lines (ctrl+o to expand)
+  ⎿  Updated results/claude/stage5_testing.md +3 -3
+      91    - Unsuccessful games with 1,000–5,000 reviews are usually fla
+          gged: 65 of 98, or 66%.
+      92  - **Release year:**
+      93    - Recent successful games are missed more often: 30–40% for 2
+          019–2024 releases, against 17% for 2015–2018.
+      94 -  - Old unsuccessful games are flagged more often: 16% for rele
+         -ases up to 2014, against 1–5% later.                           
+      94 +  - Old unsuccessful games are flagged more often: 16% for rele
+         +ases up to 2014, against 0.7–5% later.                         
+      95    - A plausible explanation is that reviews per owner change wi
+          th a game's age and over Steam's history; this was not tested.
+      96 -- Free and paid games have similar error rates (FN 22% vs 25%; 
+         -FP 5.5% vs 2.4%).                                              
+      96 +- Free and paid games miss successful games at similar rates (2
+         +2% vs 25%), but free games are flagged as successful more often
+         + (5.5% vs 2.4% of unsuccessful games).                         
+      97  
+      98  ### Concrete examples (`stage5_errors_fp.csv`, `stage5_errors_f
+          n.csv`)
+      99  
+     ...
+      132  | *Borderline:* Mechs V Kaijus – Tower Defense (809540) | 2022
+            | 50k–100k | 0.763 | 499 | 469 | 3 | $12.99 |
+      133  
+      134  Why these were missed:
+      135 -- Every confident false negative has **essentially no engageme
+          -nt**: 1–151 reviews, zero recommendations, and zero or one con
+          -current players. Yet each is labelled 50,000–500,000 owners, w
+          -hich implies 1,000–50,000 owners per review, far outside the n
+          -ormal range.                                                  
+      135 +- Every confident false negative has **essentially no engageme
+          +nt**: 1–151 reviews, zero recommendations, and zero or one con
+          +current players. Yet each is labelled 50,000–500,000 owners, w
+          +hich implies roughly 1,300 to more than 50,000 owners per revi
+          +ew, far outside the normal range.                             
+      136  - Plausible explanations are ownership without play (bundles, 
+           giveaways, keys, free software such as PhotoVidShow) or an ove
+           restimate by SteamSpy. Neither can be checked with our data.
+      137  - The local drivers are all close to 0. No single feature is r
+           esponsible; every popularity signal agrees that the game is sm
+           all, so changing one of them can't flip the prediction.
+      138  - With these features this kind of error can't be fixed. It wo
+           uld need data on bundles or giveaways.
+
+● Stage 5 is done: the final model scores F1 0.794 (95% CI 0.781–0.806), 
+  precision 0.836, recall 0.756 on the fixed test set. That's +0.029 over the
+  baseline, and the bootstrap interval for the gain is +0.019 to +0.038. I
+  didn't run any direct LLM predictions, and nothing is still running.
+
+  ┌────────────────────────────────────┬───────┬───────────┬────────┐
+  │      Test set (16,259 games)       │  F1   │ Precision │ Recall │
+  ├────────────────────────────────────┼───────┼───────────┼────────┤
+  │ Baseline (raw data)                │ 0.766 │ 0.870     │ 0.683  │
+  ├────────────────────────────────────┼───────┼───────────┼────────┤
+  │ After cleaning                     │ 0.765 │ 0.866     │ 0.685  │
+  ├────────────────────────────────────┼───────┼───────────┼────────┤
+  │ After transformation               │ 0.790 │ 0.877     │ 0.718  │
+  ├────────────────────────────────────┼───────┼───────────┼────────┤
+  │ After feature selection (A)        │ 0.792 │ 0.880     │ 0.719  │
+  ├────────────────────────────────────┼───────┼───────────┼────────┤
+  │ Final tuned model, threshold 0.764 │ 0.794 │ 0.836     │ 0.756  │
+  └────────────────────────────────────┴───────┴───────────┴────────┘
+
+  - Data preparation gives almost all of the gain (+0.026). Tuning and the
+    threshold add +0.002, which is within noise on the test set, as stage 4
+    predicted. What they mainly do is trade about 4 points of precision for 4
+    points of recall.
+  - The model generalises. Test F1 (0.794) matches the cross-validated estimate
+    (0.795). The test-optimal threshold, found afterwards and not used, would
+    only add 0.0005.
+
+  Confusion matrix
+  (/home/kc/comp333/results/claude/figures/stage5_confusion_matrix.png)
+
+  It misses about 1 in 4 successful games (596 false negatives) and wrongly
+  flags 2.6% of unsuccessful ones (363 false positives).
+
+  Leakage checks
+
+  - Basic checks all pass:
+    - no columns derived from the label
+    - no overlap between training and test games
+    - no reviews written after the snapshot
+    - the developer/publisher track-record features use training data only
+    - no single feature is suspiciously predictive (the highest test AUC is
+      0.90)
+  - Near-duplicate games don't help. The 511 test games that share a name with a
+    training game are predicted worse (F1 0.654 vs 0.797).
+  - Shuffled-label check has one unexplained result. Trained on shuffled labels,
+    the pipeline never beats a trivial classifier on F1. But across 6 shuffles
+    its AUC came out 0.40–0.49, consistently below chance. I narrowed it down:
+    - Default HGB scatters on both sides of 0.5 (0.45–0.58), with or without the
+      track-record features.
+    - The below-chance tendency only appears with the tuned settings, and I
+      couldn't pin down its cause.
+    - It isn't leakage, which would push AUC above 0.5.
+
+  Error analysis
+
+  - Most errors sit right at the 50,000-owner line.
+    - 78% of false positives are labelled 20k–50k owners, the bin just below the
+      threshold.
+    - 75% of false negatives are labelled 50k–100k, the bin just above it.
+    - Half of the successful games in that 50k–100k bin are missed.
+  - Review count decides most errors.
+    - 91% of successful games with fewer than 50 reviews are missed.
+    - 66% of unsuccessful games with 1,000–5,000 reviews are flagged as
+      successful.
+  - Confident false positives look like the owner label is too low, or the
+    audience is unusually vocal. Examples: Avatar: Frontiers of Pandora (3,165
+    reviews, peak of 1,113 concurrent players, labelled 20k–50k owners), the
+    Metal Gear Solid 2 Master Collection, Project: Gorgon and Sabbat of the 
+    Witch. That works out to about 6–38 owners per review, against roughly 130
+    for typical successful games. Review counts drive all of these predictions.
+  - Confident false negatives have almost no engagement but are labelled
+    50k–500k owners. Examples: Barbie Project Friendship (15 reviews), Drift 
+    racing car (151 reviews, 200k–500k owners) and Zombie Birds (1 review).
+    Likely causes are bundles, giveaways, free software, or SteamSpy
+    overestimating. No single feature explains these misses; every signal agrees
+    the game is small, so this data can't fix them.
+  - I can't verify the true owner counts for any of these games. My reading is
+    that many confident errors are probably label noise from SteamSpy's
+    estimate, not model mistakes, but that's unconfirmed.
+
+  Supplementary, using the final settings: A scores 0.794, B (no review volume)
+  0.746 and C (no popularity indicators) 0.673 on test F1, the same gaps as in
+  stage 3.
+
+  Running cost: 6.5 minutes plus about 5 minutes for the shuffled-label
+  investigation, peak 2.1 GB, same limits as before.
+
+  The full write-up, with longer example tables and the precision/recall/F1
+  threshold chart, is in stage5_testing.md. Everything else is in
+  results/claude/.
+
+  Still to do for the course requirements:
+  - the notebooks/claude/ notebook that runs from top to bottom and prints F1
+    after each step
+  - one overall report
+  - saving the prompts and responses
+  - preparing the inputs and scorer for the direct LLM prediction, which you'll
+    run yourself
+
+  Should I go ahead with those?
+
+❯ go ahead with the notebook and overall report. you don't need to worry about  
+  LLM predictions or saving the prompts and responses. i will build and run the 
+  LLM predictions, and later export this session myself when we're finished.    
+                                                                                
+  make sure the report documents our decisions regarding popularity indicators  
+  and how the error analysis demonstrates the limitations of relying on them.   
+  also document the unexplained shuffled-label results without making           
+  definitive claims about what caused them.                                     
+                                                                                
+  keep the same resource restrictions.                                          
+
+● I'll pull the stage 1–2 numbers I need for the report, check the notebook
+  kernel setup, and check the size of the processed-data folder.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The notebook will run only the final agreed pipeline, refitting every model
+  and printing F1, precision and recall per step, with expensive decisions
+  loaded from saved results by default. It also checks its fresh numbers against
+  the saved improvement table, and it is generated by a builder script so the
+  shared scripts stay untouched. · summary
+
+● Write(src/steam_success/claude/build_notebook.py)
+  ⎿  Wrote 281 lines to src/steam_success/claude/build_notebook.py
+       1 """Generate notebooks/claude/phase2_final_pipeline.ipynb (the fi
+         nal pipeline, Claude track).
+       2 
+       3     uv run python -m steam_success.claude.build_notebook
+       4     uv run jupyter nbconvert --to notebook --execute --inplace n
+         otebooks/claude/phase2_final_pipeline.ipynb
+       5 
+       6 The notebook contains only the final pipeline the team agreed on
+          (feature set A). It refits every
+       7 model and prints the metric after each data-preparation step. Ex
+     … +275 lines (~17 KB) (ctrl+o to expand)
+
+● Update(src/steam_success/claude/build_notebook.py)
+  ⎿  Added 4 lines, removed 3 lines
+      258  rows = [{"model": "baseline", **summary.iloc[0, 1:5].to_dict()
+           }, {"model": "final pipeline", **summary.iloc[1, 1:5].to_dict(
+           )}]
+      259  for f in files:
+      260      p = pd.read_csv(f)[["appid", "prediction"]]
+      261 -    m = truth.merge(p, on="appid", how="left")                
+      262 -    m["prediction"] = m.prediction.fillna(1 - m.y).astype(int)
+          -  # missing -> wrong                                          
+      261 +    m = truth.merge(p.drop_duplicates("appid"), on="appid", ho
+          +w="left")                                                     
+      262 +    coverage = 1 - m.prediction.isna().mean()                 
+      263 +    m["prediction"] = m.prediction.fillna(1 - m.y).astype(int)
+          +  # missing -> counted as wrong                               
+      264      rows.append({"model": f.stem.removeprefix("llm_direct_pred
+           ictions_"), **{k: round(v, 4) for k, v in evaluate.scores(m.y,
+            m.prediction).items()},
+      264 -                 "coverage": round(1 - m.prediction.isna().mea
+          -n(), 4)})                                                     
+      265 +                 "coverage": round(coverage, 4)})             
+      266  if not files:
+      267      print("no direct LLM prediction files yet")
+      268  display(pd.DataFrame(rows))"""),
+
+● Bash(uv run --offline python -m steam_success.claude.build_notebook &&
+      (systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0
+      /usr/bin/time -f "PEAK_RSS %…)
+  ⎿  wrote notebooks/claude/phase2_final_pipeline.ipynb
+     launched
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     notebooks/claude/phase2_final_pipeline.ipynb
+
+● The notebook is running at the same limits (about 6–8 minutes). Meanwhile I'm
+  writing the overall report.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While the notebook runs, I'm writing the overall report, REPORT.md.
+
+● Write(results/claude/REPORT.md)
+  ⎿  Wrote 270 lines to results/claude/REPORT.md
+      1 # Phase Two report (Claude track): Steam game success prediction
+      2 
+      3 **Task:** binary classification. A game is *successful* if SteamS
+        py's estimated owners are at least 50,000; 15.03% of the 81,292 l
+        abelled games are.
+      4 **Main metric:** binary **F1** on the successful class, always me
+        asured on the fixed test set `data/splits/test_appids.csv` (16,25
+        9 games) with `steam_success.evaluate.scores`. Precision and reca
+        ll are reported with it.
+      5 **Code:** `src/steam_success/claude/`, one module per stage. **No
+     … +266 lines (~24 KB) (ctrl+o to expand)
+
+● The report is written. Waiting for the notebook run to finish.
+
+  Called t3-code (ctrl+o to expand)
+
+● Still waiting for the notebook to finish running.
+
+● Background command "Wait for notebook execution to finish" completed (exit
+  code 0)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The notebook ran cleanly in 3 minutes and reproduces every saved test F1, but
+  its LR deltas differ (−0.059 here vs −0.049 in the saved table). I'm checking
+  the baseline cell next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+● The baseline LR scores 0.7227 in the notebook but 0.7124 in the saved file,
+  while HGB and RF match exactly. I suspect unscaled columns and BLAS thread
+  count; I'm fitting it with 1, 2 and 4 threads to check. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The logistic regression baseline doesn't converge on the raw columns, and its
+  F1 shifts with the BLAS thread count, so I'll document that instability, keep
+  the model as is, and rerun stage 0 at 4 threads, adjust the reproducibility
+  check, and re-execute the notebook. · summary
+
+● Bash(systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 nice -n
+      10 uv run --offline python -m steam_success.claude.run_all --stages 0 2>&1
+      | grep -v -i…)
+  ⎿  [00:31:30] baseline                     lr  test F1=0.7227
+     [00:31:34] baseline                     rf  test F1=0.7583
+                  step model  baseline_f1  new_f1   delta
+     … +16 lines (ctrl+o to expand)
+  ⎿  Updated results/claude/stage0_baseline.csv +1 -1
+      1  stage,step,model,notes,n_train_fit,n_features,f1,precision,recal
+         l,accuracy,cv_f1,cv_f1_se
+      2  0_baseline,baseline,hgb,"raw numeric columns (23), '0 - 0' rows 
+         kept and labelled 0",78689,23,0.7655,0.8702,0.6833,0.9371,0.7671
+         ,0.0036
+      3 -0_baseline,baseline,lr,"raw numeric columns (23), '0 - 0' rows k
+        -ept and labelled 0",78689,23,0.7124,0.8832,0.597,0.9275,,       
+      3 +0_baseline,baseline,lr,"raw numeric columns (23), '0 - 0' rows k
+        +ept and labelled 0",78689,23,0.7227,0.864,0.6211,0.9283,,       
+      4  0_baseline,baseline,rf,"raw numeric columns (23), '0 - 0' rows k
+         ept and labelled 0",78689,23,0.7583,0.8512,0.6837,0.9345,,
+  ⎿  Updated results/claude/improvement_table.csv +3 -3
+       2  cleaning,hgb,0.7655,0.7645,-0.001,stage1 1g_edition_flags
+       3  transformation,hgb,0.7655,0.7897,0.0242,stage2 2f_target_encodi
+          ng
+       4  feature_selection,hgb,0.7655,0.7915,0.026,"variant A_all, k=60,
+           60 features"
+       5 -cleaning,lr,0.7124,0.6633,-0.0491,stage1 1g_edition_flags      
+       6 -transformation,lr,0.7124,0.7682,0.0558,stage2 2f_target_encodin
+         -g                                                              
+       7 -feature_selection,lr,0.7124,0.7632,0.0508,"variant A_all, k=60,
+         - 60 features"                                                  
+       5 +cleaning,lr,0.7227,0.6633,-0.0594,stage1 1g_edition_flags      
+       6 +transformation,lr,0.7227,0.7682,0.0455,stage2 2f_target_encodin
+         +g                                                              
+       7 +feature_selection,lr,0.7227,0.7632,0.0405,"variant A_all, k=60,
+         + 60 features"                                                  
+       8  cleaning,rf,0.7583,0.7583,0.0,stage1 1g_edition_flags
+       9  transformation,rf,0.7583,0.781,0.0227,stage2 2f_target_encoding
+      10  feature_selection,rf,0.7583,0.7801,0.0218,"variant A_all, k=60,
+           60 features"
+  ⎿  Updated results/claude/supplementary_popularity_table.csv +5 -5
+       4  feature_selection[C_no_popularity],0.7655,0.6452,-0.1203,hgb,60
+          ,"B minus peak CCU, playtime, tag votes and other direct popula
+          rity indicators"
+       5  feature_selection[D_store_page_only],0.7655,0.6374,-0.1281,hgb,
+          60,sensitivity: C minus all remaining review-derived features a
+          nd Metacritic
+       6  feature_selection[C2_no_popularity_strict],0.7655,0.6478,-0.117
+          7,hgb,80,post-hoc check: C minus tag_unknown and cat_steam_trad
+          ing_cards
+       7 -feature_selection[A_all],0.7124,0.7632,0.0508,lr,60,all eligibl
+         -e features                                                     
+       8 -feature_selection[B_no_review_volume],0.7124,0.6855,-0.0269,lr,
+         -60,A minus review counts and features derived from review volum
+         -e                                                              
+       9 -feature_selection[C_no_popularity],0.7124,0.5927,-0.1197,lr,60,
+         -"B minus peak CCU, playtime, tag votes and other direct popular
+         -ity indicators"                                                
+      10 -feature_selection[D_store_page_only],0.7124,0.5899,-0.1225,lr,6
+         -0,sensitivity: C minus all remaining review-derived features an
+         -d Metacritic                                                   
+      11 -feature_selection[C2_no_popularity_strict],0.7124,0.5837,-0.128
+         -7,lr,80,post-hoc check: C minus tag_unknown and cat_steam_tradi
+         -ng_cards                                                       
+       7 +feature_selection[A_all],0.7227,0.7632,0.0405,lr,60,all eligibl
+         +e features                                                     
+       8 +feature_selection[B_no_review_volume],0.7227,0.6855,-0.0372,lr,
+         +60,A minus review counts and features derived from review volum
+         +e                                                              
+       9 +feature_selection[C_no_popularity],0.7227,0.5927,-0.13,lr,60,"B
+         + minus peak CCU, playtime, tag votes and other direct popularit
+         +y indicators"                                                  
+      10 +feature_selection[D_store_page_only],0.7227,0.5899,-0.1328,lr,6
+         +0,sensitivity: C minus all remaining review-derived features an
+         +d Metacritic                                                   
+      11 +feature_selection[C2_no_popularity_strict],0.7227,0.5837,-0.139
+         +,lr,80,post-hoc check: C minus tag_unknown and cat_steam_tradin
+         +g_cards                                                        
+      12  feature_selection[A_all],0.7583,0.7801,0.0218,rf,60,all eligibl
+          e features
+      13  feature_selection[B_no_review_volume],0.7583,0.7173,-0.041,rf,6
+          0,A minus review counts and features derived from review volume
+      14  feature_selection[C_no_popularity],0.7583,0.6256,-0.1327,rf,60,
+          "B minus peak CCU, playtime, tag votes and other direct popular
+          ity indicators"
+  ⎿  … +2 files changed
+     data/processed/claude/predictions/baseline__lr.parquet
+     data/processed/claude/predictions/baseline__rf.parquet
+
+● The LR baseline is now 0.7227 in the improvement table, and since stage 1's LR
+  numbers came from an earlier 8-thread run, I'm rerunning stage 1 (about 5
+  minutes) so every saved figure uses the same setup. · summary
+
+● Bash(cp results/claude/stage1_cleaning.csv /tmp/p2/stage1_before.csv &&
+      systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0
+      /usr/bin/time -f "PEAK_RSS %…)
+  ⎿  PEAK_RSS 2337424 KB, 110.44 s
+                              f1_new                 diff
+     model                       hgb      lr      rf  hgb      lr   rf
+     … +10 lines (ctrl+o to expand)
+  ⎿  Updated results/claude/stage1_cleaning.csv +8 -8
+       1  stage,step,model,notes,n_train_fit,n_features,f1,precision,reca
+          ll,accuracy,cv_f1,cv_f1_se,chosen
+       2  1_cleaning,1a_drop_unlabelled,hgb,"drop 13,656 '0 - 0' rows",65
+          033,23,0.7642,0.8695,0.6817,0.9368,0.7657,0.0028,False
+       3 -1_cleaning,1a_drop_unlabelled,lr,"drop 13,656 '0 - 0' rows",650
+         -33,23,0.7128,0.846,0.6158,0.9254,,,False                       
+       3 +1_cleaning,1a_drop_unlabelled,lr,"drop 13,656 '0 - 0' rows",650
+         +33,23,0.6997,0.8927,0.5753,0.9258,,,False                      
+       4  1_cleaning,1a_drop_unlabelled,rf,"drop 13,656 '0 - 0' rows",650
+          33,23,0.7559,0.8483,0.6817,0.9338,,,False
+       5  1_cleaning,1b_p1_nulls,hgb,prep.clean_games (Phase One),65033,2
+          4,0.7637,0.8694,0.6809,0.9367,0.7676,0.0021,False
+       6 -1_cleaning,1b_p1_nulls,lr,prep.clean_games (Phase One),65033,24
+         -,0.7087,0.9124,0.5794,0.9284,,,False                           
+       6 +1_cleaning,1b_p1_nulls,lr,prep.clean_games (Phase One),65033,24
+         +,0.7133,0.9115,0.5859,0.9292,,,False                           
+       7  1_cleaning,1b_p1_nulls,rf,prep.clean_games (Phase One),65033,24
+          ,0.7556,0.8513,0.6792,0.9339,,,False
+       8  1_cleaning,1c_p1_outliers,hgb,prep.treat_outliers (Phase One),6
+          5033,37,0.7651,0.8697,0.6829,0.937,0.7669,0.0023,False
+       9 -1_cleaning,1c_p1_outliers,lr,prep.treat_outliers (Phase One),65
+         -033,37,0.7274,0.8963,0.6121,0.9311,,,False                     
+       9 +1_cleaning,1c_p1_outliers,lr,prep.treat_outliers (Phase One),65
+         +033,37,0.7264,0.8977,0.6101,0.9309,,,False                     
+      10  1_cleaning,1c_p1_outliers,rf,prep.treat_outliers (Phase One),65
+          033,37,0.7553,0.8493,0.68,0.9338,,,False
+      11  1_cleaning,1d_recover_reviews,hgb,11248 games: pos=neg=0 but re
+          views>0,65033,38,0.7599,0.8656,0.6772,0.9357,0.7673,0.0031,Fals
+          e
+      12 -1_cleaning,1d_recover_reviews,lr,11248 games: pos=neg=0 but rev
+         -iews>0,65033,38,0.7096,0.8984,0.5863,0.9279,,,False            
+      12 +1_cleaning,1d_recover_reviews,lr,11248 games: pos=neg=0 but rev
+         +iews>0,65033,38,0.7091,0.8967,0.5863,0.9277,,,False            
+      13  1_cleaning,1d_recover_reviews,rf,11248 games: pos=neg=0 but rev
+          iews>0,65033,38,0.754,0.8474,0.6792,0.9334,,,False
+      14  1_cleaning,1e_drop_leaky_winsor,hgb,drop *_w (quantiles fitted 
+          on train+test),65033,27,0.7599,0.8656,0.6772,0.9357,0.7669,0.00
+          29,False
+      15 -1_cleaning,1e_drop_leaky_winsor,lr,drop *_w (quantiles fitted o
+         -n train+test),65033,27,0.6695,0.9262,0.5241,0.9222,,,False     
+      15 +1_cleaning,1e_drop_leaky_winsor,lr,drop *_w (quantiles fitted o
+         +n train+test),65033,27,0.6672,0.9253,0.5217,0.9218,,,False     
+      16  1_cleaning,1e_drop_leaky_winsor,rf,drop *_w (quantiles fitted o
+          n train+test),65033,27,0.7591,0.8538,0.6833,0.9348,,,False
+      17  1_cleaning,1f_playtime_nan,hgb,playtime 0 -> NaN + has_playtime
+          ,65033,28,0.7663,0.8741,0.6821,0.9375,0.7678,0.0025,False
+      18 -1_cleaning,1f_playtime_nan,lr,playtime 0 -> NaN + has_playtime,
+         -65033,28,0.6782,0.9195,0.5372,0.9234,,,False                   
+      18 +1_cleaning,1f_playtime_nan,lr,playtime 0 -> NaN + has_playtime,
+         +65033,28,0.6741,0.9213,0.5315,0.9228,,,False                   
+      19  1_cleaning,1f_playtime_nan,rf,playtime 0 -> NaN + has_playtime,
+          65033,28,0.7584,0.854,0.6821,0.9347,,,False
+      20  1_cleaning,1g_edition_flags,hgb,70 rows in edition groups,65033
+          ,31,0.7645,0.8655,0.6845,0.9366,0.7672,0.003,True
+      21 -1_cleaning,1g_edition_flags,lr,70 rows in edition groups,65033,
+         -31,0.6633,0.9234,0.5176,0.921,,,True                           
+      21 +1_cleaning,1g_edition_flags,lr,70 rows in edition groups,65033,
+         +31,0.6633,0.9221,0.518,0.921,,,True                            
+      22  1_cleaning,1g_edition_flags,rf,70 rows in edition groups,65033,
+          31,0.7583,0.8555,0.6809,0.9347,,,True
+      23  1_cleaning,1h_exclude_inconsistent,hgb,"label 0 but >= 2,000 re
+          views excluded from fitting",64886,31,0.7625,0.8598,0.6849,0.93
+          59,0.7631,0.0025,False
+      24 -1_cleaning,1h_exclude_inconsistent,lr,"label 0 but >= 2,000 rev
+         -iews excluded from fitting",64886,31,0.7277,0.8818,0.6195,0.930
+         -3,,,False                                                      
+      24 +1_cleaning,1h_exclude_inconsistent,lr,"label 0 but >= 2,000 rev
+         +iews excluded from fitting",64886,31,0.7303,0.8828,0.6227,0.930
+         +9,,,False                                                      
+      25  1_cleaning,1h_exclude_inconsistent,rf,"label 0 but >= 2,000 rev
+          iews excluded from fitting",64886,31,0.754,0.8454,0.6804,0.9333
+          ,,,False
+  ⎿  … +16 files changed
+     data/processed/claude/predictions/1a_drop_unlabelled__lr.parquet
+     data/processed/claude/predictions/1a_drop_unlabelled__rf.parquet
+     data/processed/claude/predictions/1b_p1_nulls__lr.parquet
+     +13 more
+
+● HGB and RF match exactly while only LR shifts (by up to ±0.013), as predicted.
+  I'm now updating the LR figures in the report, noting the instability, and
+  making the notebook check strict for HGB/RF and tolerant for LR. · summary
+
+● Bash(python3 - <<'EOF'
+      p="results/claude/REPORT.md"; s=open(p).read()…)
+  ⎿  wrote notebooks/claude/phase2_final_pipeline.ipynb
+     PEAK_RSS 2456812 KB, 181.09 s, exit 0
+  ⎿  Updated results/claude/REPORT.md +11 -9
+      71  - `reviews.csv` isn't used, because it can only be joined after
+           aggregation, which is a transformation.
+      72  - The code checks that the test labels match the Phase One labe
+          ls.
+      73  
+      74 -Baseline test F1: **HGB 0.7655, LR 0.7124, RF 0.7583**.        
+      74 +Baseline test F1: **HGB 0.7655, LR 0.7227, RF 0.7583**.        
+      75  
+      76 +**Note on LR reproducibility.** The baseline LR works on raw, u
+         +nscaled columns (values up to 8.6 million) and stops at its 1,0
+         +00-iteration limit without converging. Its result therefore dep
+         +ends on numerical details such as the BLAS thread count: test F
+         +1 was 0.715, 0.725 and 0.723 with 1, 2 and 4 threads. Every LR 
+         +number before the transformation step (baseline and stage 1) is
+         + reproducible only to about ±0.01. All saved results were produ
+         +ced with 4 threads. HGB (the main model) and RF are bit-for-bit
+         + reproducible. LR was kept unchanged so that the improvement-ta
+         +ble comparison stays controlled.                               
+      77 +                                                               
+      78  ### Stage 1: Cleaning (`stage1_cleaning.py`, `stage1_cleaning.c
+          sv`)
+      79  
+      80  The sub-steps are cumulative. CV is 5-fold on the training spli
+          t; HGB is the main model.
+      81  
+      82  | Sub-step | CV F1 ± SE (HGB) | Test F1 HGB / LR / RF | Decisio
+          n |
+      83  |---|---|---|---|
+      82 -| 1a drop `"0 - 0"` rows (Phase One) | 0.7657 ± 0.003 | 0.764 /
+         - 0.713 / 0.756 | keep (labels are missing) |                   
+      83 -| 1b null handling `prep.clean_games` (Phase One) | 0.7676 ± 0.
+         -002 | 0.764 / 0.709 / 0.756 | keep. Its two global statistics w
+         -ere checked to be identical when computed on training rows only
+         -. |                                                            
+      84 -| 1c outliers `prep.treat_outliers` (Phase One) | 0.7669 ± 0.00
+         -2 | 0.765 / 0.727 / 0.755 | keep the error fixes and flags |   
+      85 -| 1d recover hidden review counts | 0.7673 ± 0.003 | 0.760 / 0.
+         -710 / 0.754 | keep (data error) |                              
+      86 -| 1e remove winsorized copies fitted on test rows | 0.7669 ± 0.
+         -003 | 0.760 / 0.670 / 0.759 | keep (leakage) |                 
+      87 -| 1f playtime 0 → missing | 0.7678 ± 0.003 | 0.766 / 0.678 / 0.
+         -758 | keep |                                                   
+      84 +| 1a drop `"0 - 0"` rows (Phase One) | 0.7657 ± 0.003 | 0.764 /
+         + 0.700 / 0.756 | keep (labels are missing) |                   
+      85 +| 1b null handling `prep.clean_games` (Phase One) | 0.7676 ± 0.
+         +002 | 0.764 / 0.713 / 0.756 | keep. Its two global statistics w
+         +ere checked to be identical when computed on training rows only
+         +. |                                                            
+      86 +| 1c outliers `prep.treat_outliers` (Phase One) | 0.7669 ± 0.00
+         +2 | 0.765 / 0.726 / 0.755 | keep the error fixes and flags |   
+      87 +| 1d recover hidden review counts | 0.7673 ± 0.003 | 0.760 / 0.
+         +709 / 0.754 | keep (data error) |                              
+      88 +| 1e remove winsorized copies fitted on test rows | 0.7669 ± 0.
+         +003 | 0.760 / 0.667 / 0.759 | keep (leakage) |                 
+      89 +| 1f playtime 0 → missing | 0.7678 ± 0.003 | 0.766 / 0.674 / 0.
+         +758 | keep |                                                   
+      90  | 1g flag edition duplicates | 0.7672 ± 0.003 | **0.7645 / 0.66
+          33 / 0.7583** | keep (**chosen state**) |
+      89 -| 1h exclude inconsistent rows from fitting | 0.7631 ± 0.003 | 
+         -0.763 / 0.728 / 0.754 | **rejected**: CV −0.004, more than 1 SE
+         - |                                                             
+      91 +| 1h exclude inconsistent rows from fitting | 0.7631 ± 0.003 | 
+         +0.763 / 0.730 / 0.754 | **rejected**: CV −0.004, more than 1 SE
+         + |                                                             
+      92  
+      93  - For HGB, every sub-step is within about one standard error. C
+          leaning fixes errors and leakage; it doesn't add predictive sig
+          nal.
+      94  - **Rejecting 1h:** these rows have label 0 but at least 2,000 
+          reviews. The test set contains rows like them too, so removing 
+          them from training only takes away information the model needs.
+      93 -- **LR drops** after 1e (0.727 → 0.670). The fixed baseline LR 
+         -has no scaling, and the winsorized copies were the only bounded
+         - columns it could use. The transformation step brings it back (
+         -0.768).                                                        
+      95 +- **LR drops** after 1e (0.726 → 0.667). The fixed baseline LR 
+         +has no scaling, and the winsorized copies were the only bounded
+         + columns it could use. The transformation step brings it back (
+         +0.768).                                                        
+      96  
+      97  ### Stage 2: Transformation (`stage2_transformation.py`, `stage
+          2_transformation.csv`)
+      98  
+  ⎿  Updated src/steam_success/claude/build_notebook.py +13 -4
+      111  - **Models:** three fixed models, used unchanged in every prep
+           aration step:
+      112    - HistGradientBoosting (main model)
+      113    - LogisticRegression
+      114 -  - RandomForest"""),                                         
+      114 +  - RandomForest                                              
+      115 +                                                              
+      116 +*Note:* on these raw, unscaled columns LogisticRegression stop
+          +s at its iteration limit without converging, so its F1 can var
+          +y by about ±0.01 with the number of CPU threads. HGB and RF ar
+          +e exactly reproducible."""),                                  
+      117      code("""base = S0.build(raw)
+      118  S0.check_labels(base)    # test labels identical to Phase One
+      119  res_base = fit_all(base)
+     ...
+      173  improvement = pd.DataFrame(rows)
+      174  display(improvement)
+      175  
+      174 -# reproducibility check against the table written by run_all  
+      176 +# Reproducibility check against the table written by run_all. 
+      177 +# HGB and RF are deterministic -> exact match. The fixed basel
+          +ine LR runs on raw, unscaled columns and does not             
+      178 +# converge (max_iter reached), so its F1 depends on the BLAS t
+          +hread count (about +/-0.01) -> warn only.                     
+      179  saved = pd.read_csv(R / "improvement_table.csv")
+      180  chk = improvement.merge(saved, on=["step", "model"], suffixes=
+           ("", "_saved"))
+      177 -assert len(chk) == 9 and np.allclose(chk.new_f1, chk.new_f1_sa
+          -ved, atol=1e-4), "results differ from run_all"                
+      178 -print("matches results/claude/improvement_table.csv")"""),    
+      181 +assert len(chk) == 9                                          
+      182 +strict = chk.model.isin(["hgb", "rf"])                        
+      183 +assert np.allclose(chk[strict].new_f1, chk[strict].new_f1_save
+          +d, atol=1e-4), "HGB/RF results differ from run_all"           
+      184 +assert np.allclose(chk[strict].baseline_f1, chk[strict].baseli
+          +ne_f1_saved, atol=1e-4)                                       
+      185 +lr_dev = (chk[~strict][["baseline_f1", "new_f1"]].to_numpy() -
+          + chk[~strict][["baseline_f1_saved", "new_f1_saved"]].to_numpy(
+          +))                                                            
+      186 +print("HGB and RF match results/claude/improvement_table.csv e
+          +xactly")                                                      
+      187 +print(f"LR max deviation from the saved table: {np.abs(lr_dev)
+          +.max():.4f} (unconverged LR, thread-dependent; see REPORT.md)"
+          +)"""),                                                        
+      188  
+      189      md("""## 3. Modeling
+      190  These choices were made with the same 5-fold CV on the trainin
+           g split:
+  ⎿  … +2 files changed (part of the diff is unavailable)
+     notebooks/claude/phase2_final_pipeline.ipynb
+     data/processed/claude/final_features.parquet
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The notebook now runs end to end without errors and matches all saved numbers,
+  so I'm adding the improvement table for all three models to the report. 
+  · summary
+
+● Update(results/claude/REPORT.md)
+  ⎿  Added 19 lines
+      22  - **Generalisation:** the test F1 (0.794) matches the cross-val
+          idated estimate made before the test set was touched (0.795).
+      23  - **Dependence on popularity:** the model depends heavily on po
+          pularity indicators. Without them, F1 falls to about 0.67 (§5).
+           The team kept them on purpose (§5.3).
+      24  
+      25 +### Improvement table (required format; `improvement_table.csv`
+         +)                                                              
+      26 +                                                               
+      27 +Test F1 on the fixed test set. Each step is cumulative, and the
+         + baseline is the same model on the raw data.                   
+      28 +                                                               
+      29 +| Data preparation step | Model | Baseline score | New score | 
+         +Delta (New − Baseline) |                                       
+      30 +|---|---|---|---|---|                                          
+      31 +| Cleaning | **HGB (main)** | 0.7655 | 0.7645 | −0.0010 |      
+      32 +| Transformation | **HGB (main)** | 0.7655 | 0.7897 | **+0.0242
+         +** |                                                           
+      33 +| Feature selection | **HGB (main)** | 0.7655 | 0.7915 | **+0.0
+         +260** |                                                        
+      34 +| Cleaning | LR | 0.7227 | 0.6633 | −0.0594 |                  
+      35 +| Transformation | LR | 0.7227 | 0.7682 | +0.0455 |            
+      36 +| Feature selection | LR | 0.7227 | 0.7632 | +0.0405 |         
+      37 +| Cleaning | RF | 0.7583 | 0.7583 | 0.0000 |                   
+      38 +| Transformation | RF | 0.7583 | 0.7810 | +0.0227 |            
+      39 +| Feature selection | RF | 0.7583 | 0.7801 | +0.0218 |         
+      40 +                                                               
+      41 +The final model (stage 4: tuned HGB, threshold 0.764) reaches *
+         +*0.7940, +0.0285 over the HGB baseline**.                      
+      42 +LR numbers before the transformation step are reproducible only
+         + to about ±0.01 (see stage 0).                                 
+      43 +                                                               
+      44  ## 2. Ground rules used in every stage
+      45  
+      46  1. **One fixed test set and one metric.** Every reported score 
+          uses the same 16,259 test appids. Test rows are never removed, 
+          re-labelled or used for fitting; the code checks this (`StageDa
+          ta.check`).
+
+● I've built the notebook and written the overall report. The notebook runs from
+  top to bottom with no errors in about 3 minutes, reproduces every saved
+  result, and prints F1, precision and recall after each step. I didn't touch
+  the LLM predictions or the prompts, and nothing is still running.
+
+  The notebook (phase2_final_pipeline.ipynb):
+  - It contains only the final pipeline: setup, data discovery, integration,
+    baseline, cleaning, transformation, feature selection (feature set A),
+    modeling, testing, then a section for direct LLM predictions.
+  - It refits every model, prints F1, precision and recall after each step, and
+    shows the change from the baseline.
+  - To keep runtime short, the expensive decisions (number of features, model
+    settings, threshold) are loaded from the saved results. Two flags at the top
+    recompute them, which adds 15–30 minutes.
+  - Testing covers the bootstrap confidence interval, the confusion matrix, the
+    threshold curve, the leakage audit, the recorded shuffled-label results, and
+    the error breakdown with false-positive and false-negative examples.
+  - It saves the 60 final features for every game to
+    data/processed/claude/final_features.parquet, which may be handy for your
+    LLM work.
+  - The direct-LLM section scores any
+    results/claude/llm_direct_predictions_<llm>.csv file (columns
+    appid,prediction) on the same test set with the same metric. Right now it
+    prints "no files yet".
+  - It's generated by src/steam_success/claude/build_notebook.py, so the shared
+    scripts/build_notebooks.py is untouched.
+
+  The report (REPORT.md) covers:
+  - a summary and the improvement table in the course's format, for all three
+    models
+  - the ground rules followed in every stage
+  - a review of the Phase One decisions: what holds up, what changed and why
+  - each stage with its measured effects, and the verification process
+  - limitations, and commands to reproduce everything
+
+  The three things you asked for:
+  - Popularity decision (§5):
+    - what's verified and what isn't about where the owner estimates come from
+    - the results for feature sets A, B and C
+    - our reasons for keeping A
+    - how to read the score: A measures how well public signals match SteamSpy's
+      50,000-owner threshold, not how well game design predicts success
+  - What the errors show about relying on popularity indicators (§5.4):
+    - the model inherits the 22× spread in owners per review
+    - it can't see owners who don't engage, such as from bundles, giveaways or
+      free tools
+    - it misses newer games more often, because popularity signals take time to
+      build
+    - errors sit at the label's own resolution, around the 50,000 boundary
+    - a high F1 partly reflects SteamSpy agreeing with itself
+  - Shuffled-label result (§6.7): described with the diagnostics I ran. It says
+    the cause is not established and lists possible contributors without
+    confirming any. It also says why the result isn't evidence of leakage.
+
+  One correction I found while checking the notebook:
+  - What was wrong: the baseline logistic regression runs on raw, unscaled
+    columns and never finishes converging. Its F1 therefore changes with the
+    number of CPU threads (0.715, 0.725 and 0.723 with 1, 2 and 4 threads). The
+    saved stage 0 and stage 1 numbers came from the first run, before the
+    4-thread limit took effect.
+  - Fix: I reran stages 0 and 1 under the limit, so every saved number now comes
+    from the same setup.
+  - What changed: the baseline LR moved from 0.7124 to 0.7227, and the stage 1
+    LR values shifted by up to ±0.013.
+  - Unaffected: HGB, the main model, and random forest came out identical.
+  - Documented: this is explained in the report and the notebook. The notebook's
+    check is exact for HGB and RF and only warns for LR.
+
+  The repo's shared README still claims owner estimates are "commonly derived
+  from review counts", which I couldn't verify for SteamSpy. I didn't edit it
+  because shared files were off limits, but you may want to reword it.

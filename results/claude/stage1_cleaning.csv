@@ -1,0 +1,25 @@
+stage,step,model,notes,n_train_fit,n_features,f1,precision,recall,accuracy,cv_f1,cv_f1_se,chosen
+1_cleaning,1a_drop_unlabelled,hgb,"drop 13,656 '0 - 0' rows",65033,23,0.7642,0.8695,0.6817,0.9368,0.7657,0.0028,False
+1_cleaning,1a_drop_unlabelled,lr,"drop 13,656 '0 - 0' rows",65033,23,0.6997,0.8927,0.5753,0.9258,,,False
+1_cleaning,1a_drop_unlabelled,rf,"drop 13,656 '0 - 0' rows",65033,23,0.7559,0.8483,0.6817,0.9338,,,False
+1_cleaning,1b_p1_nulls,hgb,prep.clean_games (Phase One),65033,24,0.7637,0.8694,0.6809,0.9367,0.7676,0.0021,False
+1_cleaning,1b_p1_nulls,lr,prep.clean_games (Phase One),65033,24,0.7133,0.9115,0.5859,0.9292,,,False
+1_cleaning,1b_p1_nulls,rf,prep.clean_games (Phase One),65033,24,0.7556,0.8513,0.6792,0.9339,,,False
+1_cleaning,1c_p1_outliers,hgb,prep.treat_outliers (Phase One),65033,37,0.7651,0.8697,0.6829,0.937,0.7669,0.0023,False
+1_cleaning,1c_p1_outliers,lr,prep.treat_outliers (Phase One),65033,37,0.7264,0.8977,0.6101,0.9309,,,False
+1_cleaning,1c_p1_outliers,rf,prep.treat_outliers (Phase One),65033,37,0.7553,0.8493,0.68,0.9338,,,False
+1_cleaning,1d_recover_reviews,hgb,11248 games: pos=neg=0 but reviews>0,65033,38,0.7599,0.8656,0.6772,0.9357,0.7673,0.0031,False
+1_cleaning,1d_recover_reviews,lr,11248 games: pos=neg=0 but reviews>0,65033,38,0.7091,0.8967,0.5863,0.9277,,,False
+1_cleaning,1d_recover_reviews,rf,11248 games: pos=neg=0 but reviews>0,65033,38,0.754,0.8474,0.6792,0.9334,,,False
+1_cleaning,1e_drop_leaky_winsor,hgb,drop *_w (quantiles fitted on train+test),65033,27,0.7599,0.8656,0.6772,0.9357,0.7669,0.0029,False
+1_cleaning,1e_drop_leaky_winsor,lr,drop *_w (quantiles fitted on train+test),65033,27,0.6672,0.9253,0.5217,0.9218,,,False
+1_cleaning,1e_drop_leaky_winsor,rf,drop *_w (quantiles fitted on train+test),65033,27,0.7591,0.8538,0.6833,0.9348,,,False
+1_cleaning,1f_playtime_nan,hgb,playtime 0 -> NaN + has_playtime,65033,28,0.7663,0.8741,0.6821,0.9375,0.7678,0.0025,False
+1_cleaning,1f_playtime_nan,lr,playtime 0 -> NaN + has_playtime,65033,28,0.6741,0.9213,0.5315,0.9228,,,False
+1_cleaning,1f_playtime_nan,rf,playtime 0 -> NaN + has_playtime,65033,28,0.7584,0.854,0.6821,0.9347,,,False
+1_cleaning,1g_edition_flags,hgb,70 rows in edition groups,65033,31,0.7645,0.8655,0.6845,0.9366,0.7672,0.003,True
+1_cleaning,1g_edition_flags,lr,70 rows in edition groups,65033,31,0.6633,0.9221,0.518,0.921,,,True
+1_cleaning,1g_edition_flags,rf,70 rows in edition groups,65033,31,0.7583,0.8555,0.6809,0.9347,,,True
+1_cleaning,1h_exclude_inconsistent,hgb,"label 0 but >= 2,000 reviews excluded from fitting",64886,31,0.7625,0.8598,0.6849,0.9359,0.7631,0.0025,False
+1_cleaning,1h_exclude_inconsistent,lr,"label 0 but >= 2,000 reviews excluded from fitting",64886,31,0.7303,0.8828,0.6227,0.9309,,,False
+1_cleaning,1h_exclude_inconsistent,rf,"label 0 but >= 2,000 reviews excluded from fitting",64886,31,0.754,0.8454,0.6804,0.9333,,,False

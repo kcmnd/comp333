@@ -1,0 +1,4 @@
+comparison,delta_f1_mean,ci95_low,ci95_high,p_delta_le_0
+"final (tuned HGB, thr 0.764) - baseline (raw, HGB default)",0.0285,0.0188,0.0382,0.0
+"final (tuned HGB, thr 0.764) - after feature selection A (HGB default)",0.0023,-0.005,0.0098,0.263
+"after feature selection A (HGB default) - baseline (raw, HGB default)",0.0261,0.0173,0.0354,0.0

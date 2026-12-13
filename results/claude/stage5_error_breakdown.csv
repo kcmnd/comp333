@@ -1,0 +1,33 @@
+dimension,group,games,positives,FP,FN,FP_rate_among_negatives,FN_rate_among_positives
+owner bin (label source),0 - 20000,11850.0,0.0,80.0,0.0,0.0068,0.0
+owner bin (label source),100000 - 200000,588.0,588.0,0.0,118.0,0.0,0.2007
+owner bin (label source),1000000 - 2000000,99.0,99.0,0.0,0.0,0.0,0.0
+owner bin (label source),10000000 - 20000000,5.0,5.0,0.0,0.0,0.0,0.0
+owner bin (label source),100000000 - 200000000,1.0,1.0,0.0,0.0,0.0,0.0
+owner bin (label source),20000 - 50000,1965.0,0.0,283.0,0.0,0.144,0.0
+owner bin (label source),200000 - 500000,513.0,513.0,0.0,27.0,0.0,0.0526
+owner bin (label source),2000000 - 5000000,81.0,81.0,0.0,1.0,0.0,0.0123
+owner bin (label source),20000000 - 50000000,3.0,3.0,0.0,0.0,0.0,0.0
+owner bin (label source),50000 - 100000,920.0,920.0,0.0,447.0,0.0,0.4859
+owner bin (label source),500000 - 1000000,220.0,220.0,0.0,3.0,0.0,0.0136
+owner bin (label source),5000000 - 10000000,13.0,13.0,0.0,0.0,0.0,0.0
+owner bin (label source),50000000 - 100000000,1.0,1.0,0.0,0.0,0.0,0.0
+reviews (positive+negative),0,1181.0,0.0,0.0,0.0,0.0,0.0
+reviews (positive+negative),1-9,4487.0,126.0,14.0,116.0,0.0032,0.9206
+reviews (positive+negative),10-49,4885.0,171.0,15.0,155.0,0.0032,0.9064
+reviews (positive+negative),50-199,2668.0,243.0,51.0,163.0,0.021,0.6708
+reviews (positive+negative),200-999,1738.0,719.0,212.0,157.0,0.208,0.2184
+reviews (positive+negative),1k-5k,829.0,731.0,65.0,5.0,0.6633,0.0068
+reviews (positive+negative),5k+,471.0,454.0,6.0,0.0,0.3529,0.0
+release year,<=2014,525.0,323.0,32.0,23.0,0.1584,0.0712
+release year,2015-18,3949.0,916.0,152.0,160.0,0.0501,0.1747
+release year,2019-21,4494.0,639.0,107.0,193.0,0.0278,0.302
+release year,2022-23,3717.0,401.0,48.0,159.0,0.0145,0.3965
+release year,2024,2999.0,160.0,20.0,60.0,0.007,0.375
+release year,2025,575.0,5.0,4.0,1.0,0.007,0.2
+free vs paid,free,1378.0,398.0,54.0,89.0,0.0551,0.2236
+free vs paid,paid,14881.0,2046.0,309.0,507.0,0.0241,0.2478
+edition duplicate,edition group,15.0,2.0,2.0,0.0,0.1538,0.0
+edition duplicate,no,16244.0,2442.0,361.0,596.0,0.0262,0.2441
+review counts recovered (1d),no,15672.0,2441.0,363.0,595.0,0.0274,0.2438
+review counts recovered (1d),recovered,587.0,3.0,0.0,1.0,0.0,0.3333

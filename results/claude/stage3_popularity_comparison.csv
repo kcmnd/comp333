@@ -1,0 +1,6 @@
+variant,chosen_k,n_features_after_filter,cv_f1_chosen_k,cv_f1_se,paired_delta_vs_A,paired_delta_se,folds_worse_than_A,cv_f1_k_all,paired_delta_vs_A_k_all,share_of_A_skill_above_chance,test_f1_hgb,test_f1_lr,test_f1_rf,test_auc_hgb,test_ap_hgb
+A_all,60,175,0.7882,0.0034,0.0,0.0,0,0.79,0.0,1.0,0.7915,0.7632,0.7801,0.9652,0.8842
+B_no_review_volume,60,165,0.7283,0.0036,-0.0599,0.0019,5,0.7319,-0.0581,0.886,0.737,0.6855,0.7173,0.9501,0.8331
+C_no_popularity,60,155,0.6567,0.0041,-0.1314,0.0049,5,0.6585,-0.1315,0.751,0.6452,0.5927,0.6256,0.922,0.7456
+D_store_page_only,60,147,0.6401,0.0046,-0.1481,0.0051,5,0.6395,-0.1504,0.719,0.6374,0.5899,0.6148,0.9142,0.7304
+C2_no_popularity_strict,80,153,0.6535,0.0037,-0.1347,0.0052,5,0.6537,-0.1363,0.744,0.6478,0.5837,0.6148,0.9174,0.7414

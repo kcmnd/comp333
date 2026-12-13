@@ -1,0 +1,16 @@
+step,baseline_f1,new_f1,delta,model,k,description
+feature_selection[A_all],0.7655,0.7915,0.026,hgb,60,all eligible features
+feature_selection[B_no_review_volume],0.7655,0.737,-0.0285,hgb,60,A minus review counts and features derived from review volume
+feature_selection[C_no_popularity],0.7655,0.6452,-0.1203,hgb,60,"B minus peak CCU, playtime, tag votes and other direct popularity indicators"
+feature_selection[D_store_page_only],0.7655,0.6374,-0.1281,hgb,60,sensitivity: C minus all remaining review-derived features and Metacritic
+feature_selection[C2_no_popularity_strict],0.7655,0.6478,-0.1177,hgb,80,post-hoc check: C minus tag_unknown and cat_steam_trading_cards
+feature_selection[A_all],0.7227,0.7632,0.0405,lr,60,all eligible features
+feature_selection[B_no_review_volume],0.7227,0.6855,-0.0372,lr,60,A minus review counts and features derived from review volume
+feature_selection[C_no_popularity],0.7227,0.5927,-0.13,lr,60,"B minus peak CCU, playtime, tag votes and other direct popularity indicators"
+feature_selection[D_store_page_only],0.7227,0.5899,-0.1328,lr,60,sensitivity: C minus all remaining review-derived features and Metacritic
+feature_selection[C2_no_popularity_strict],0.7227,0.5837,-0.139,lr,80,post-hoc check: C minus tag_unknown and cat_steam_trading_cards
+feature_selection[A_all],0.7583,0.7801,0.0218,rf,60,all eligible features
+feature_selection[B_no_review_volume],0.7583,0.7173,-0.041,rf,60,A minus review counts and features derived from review volume
+feature_selection[C_no_popularity],0.7583,0.6256,-0.1327,rf,60,"B minus peak CCU, playtime, tag votes and other direct popularity indicators"
+feature_selection[D_store_page_only],0.7583,0.6148,-0.1435,rf,60,sensitivity: C minus all remaining review-derived features and Metacritic
+feature_selection[C2_no_popularity_strict],0.7583,0.6148,-0.1435,rf,80,post-hoc check: C minus tag_unknown and cat_steam_trading_cards

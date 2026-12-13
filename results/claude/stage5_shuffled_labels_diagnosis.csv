@@ -1,0 +1,10 @@
+config,seed,test_auc
+"tuned, no TE",42,0.4139
+"tuned, no TE",1,0.4699
+"tuned, no TE",2,0.5265
+"default HGB, with TE",42,0.4764
+"default HGB, with TE",1,0.4768
+"default HGB, with TE",2,0.5841
+"default HGB, no TE",42,0.5052
+"default HGB, no TE",1,0.4547
+"default HGB, no TE",2,0.5683

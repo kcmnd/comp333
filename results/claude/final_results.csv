@@ -1,0 +1,6 @@
+model,threshold,f1,precision,recall,f1_ci95,delta_f1_vs_baseline
+"baseline (raw, HGB default)",0.5,0.7655,0.8702,0.6833,"[0.7516, 0.7789]",0.0
+after cleaning (HGB default),0.5,0.7645,0.8655,0.6845,"[0.7504, 0.7775]",-0.001
+after transformation (HGB default),0.5,0.7897,0.8771,0.7181,"[0.7758, 0.8020]",0.0242
+after feature selection A (HGB default),0.5,0.7915,0.8799,0.7193,"[0.7780, 0.8041]",0.026
+"final (tuned HGB, thr 0.764)",0.7641663757203956,0.794,0.8358,0.7561,"[0.7811, 0.8058]",0.0285

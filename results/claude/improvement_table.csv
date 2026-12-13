@@ -1,0 +1,10 @@
+step,model,baseline_f1,new_f1,delta,notes
+cleaning,hgb,0.7655,0.7645,-0.001,stage1 1g_edition_flags
+transformation,hgb,0.7655,0.7897,0.0242,stage2 2f_target_encoding
+feature_selection,hgb,0.7655,0.7915,0.026,"variant A_all, k=60, 60 features"
+cleaning,lr,0.7227,0.6633,-0.0594,stage1 1g_edition_flags
+transformation,lr,0.7227,0.7682,0.0455,stage2 2f_target_encoding
+feature_selection,lr,0.7227,0.7632,0.0405,"variant A_all, k=60, 60 features"
+cleaning,rf,0.7583,0.7583,0.0,stage1 1g_edition_flags
+transformation,rf,0.7583,0.781,0.0227,stage2 2f_target_encoding
+feature_selection,rf,0.7583,0.7801,0.0218,"variant A_all, k=60, 60 features"

@@ -1,0 +1,20 @@
+feature,reason,kept_instead
+windows,quasi-constant (0.9997),
+price_extreme,quasi-constant (0.9999),
+edition_dup,quasi-constant (0.9992),
+edition_primary,quasi-constant (0.9995),
+n_editions,quasi-constant (1.0000),
+genre_web_publishing,quasi-constant (0.9990),
+genre_accounting,quasi-constant (0.9997),
+genre_movie,quasi-constant (1.0000),
+genre_documentary,quasi-constant (1.0000),
+genre_episodic,quasi-constant (1.0000),
+genre_short,quasi-constant (1.0000),
+genre_tutorial,quasi-constant (1.0000),
+genre_360_video,quasi-constant (1.0000),
+log_num_reviews_total,|rho|=0.980 with log_positive,log_positive
+recs_per_review,|rho|=0.994 with log_recommendations,log_recommendations
+log_tag_votes_total,|rho|=0.975 with log_tag_votes_max,log_tag_votes_max
+release_year,|rho|=0.993 with age_days,age_days
+log_rv_count,|rho|=0.951 with has_review_sample,has_review_sample
+log_median_playtime_2weeks,|rho|=0.973 with log_average_playtime_2weeks,log_average_playtime_2weeks

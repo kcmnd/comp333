@@ -1,0 +1,22 @@
+stage,step,model,notes,n_train_fit,n_features,f1,precision,recall,accuracy,cv_f1,cv_f1_se,chosen
+2_transformation,phase1_prepared,hgb,"games_prepared.parquet, 188 columns",65033,188,0.7753,0.8705,0.6989,0.9391,0.78,0.0035,False
+2_transformation,phase1_prepared,lr,"games_prepared.parquet, 188 columns",65033,188,0.7327,0.907,0.6146,0.9326,,,False
+2_transformation,phase1_prepared,rf,"games_prepared.parquet, 188 columns",65033,188,0.774,0.8755,0.6935,0.9391,,,False
+2_transformation,2a_dates,hgb,"{'dates': True, 'reviews': False, 'scale': False, 'encodings': False, 'new': False, 'target_enc': False}",65033,36,0.7757,0.8767,0.6956,0.9395,0.7736,0.0038,False
+2_transformation,2a_dates,lr,"{'dates': True, 'reviews': False, 'scale': False, 'encodings': False, 'new': False, 'target_enc': False}",65033,36,0.6798,0.9278,0.5364,0.924,,,False
+2_transformation,2a_dates,rf,"{'dates': True, 'reviews': False, 'scale': False, 'encodings': False, 'new': False, 'target_enc': False}",65033,36,0.7708,0.8719,0.6907,0.9382,,,False
+2_transformation,2b_reviews_join,hgb,"{'dates': True, 'reviews': True, 'scale': False, 'encodings': False, 'new': False, 'target_enc': False}",65033,47,0.7755,0.8755,0.696,0.9394,0.7745,0.004,False
+2_transformation,2b_reviews_join,lr,"{'dates': True, 'reviews': True, 'scale': False, 'encodings': False, 'new': False, 'target_enc': False}",65033,47,0.6845,0.9175,0.5458,0.9243,,,False
+2_transformation,2b_reviews_join,rf,"{'dates': True, 'reviews': True, 'scale': False, 'encodings': False, 'new': False, 'target_enc': False}",65033,47,0.7693,0.8728,0.6878,0.938,,,False
+2_transformation,2c_log_scale,hgb,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': False, 'new': False, 'target_enc': False}",65033,47,0.7744,0.8773,0.6931,0.9393,0.7742,0.0038,False
+2_transformation,2c_log_scale,lr,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': False, 'new': False, 'target_enc': False}",65033,47,0.7581,0.8591,0.6784,0.9349,,,False
+2_transformation,2c_log_scale,rf,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': False, 'new': False, 'target_enc': False}",65033,47,0.77,0.8725,0.689,0.9381,,,False
+2_transformation,2d_encodings,hgb,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': False, 'target_enc': False}",65033,173,0.7865,0.8816,0.7099,0.9421,0.7839,0.0032,False
+2_transformation,2d_encodings,lr,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': False, 'target_enc': False}",65033,173,0.7583,0.8417,0.6899,0.9339,,,False
+2_transformation,2d_encodings,rf,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': False, 'target_enc': False}",65033,173,0.7795,0.8863,0.6956,0.9408,,,False
+2_transformation,2e_new_features,hgb,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': True, 'target_enc': False}",65033,192,0.7903,0.8768,0.7193,0.9426,0.786,0.0034,False
+2_transformation,2e_new_features,lr,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': True, 'target_enc': False}",65033,192,0.7623,0.8492,0.6915,0.9352,,,False
+2_transformation,2e_new_features,rf,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': True, 'target_enc': False}",65033,192,0.7787,0.8836,0.696,0.9405,,,False
+2_transformation,2f_target_encoding,hgb,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': True, 'target_enc': True}",65033,194,0.7897,0.8771,0.7181,0.9425,0.7888,0.0032,True
+2_transformation,2f_target_encoding,lr,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': True, 'target_enc': True}",65033,194,0.7682,0.8497,0.7009,0.9364,,,True
+2_transformation,2f_target_encoding,rf,"{'dates': True, 'reviews': True, 'scale': True, 'encodings': True, 'new': True, 'target_enc': True}",65033,194,0.781,0.885,0.6989,0.9411,,,True

@@ -1,0 +1,4 @@
+variant,k,threshold_from_cv,cv_f1_tuned,cv_f1_tuned_se,test_f1,test_precision,test_recall,test_accuracy,test_roc_auc,test_avg_precision
+A_all,60,0.7642,0.7946,0.0037,0.794,0.8358,0.7561,0.941,0.9661,0.884
+B_no_review_volume,60,0.7357,0.7398,0.003,0.7459,0.7423,0.7496,0.9232,0.9507,0.8328
+C_no_popularity,60,0.7296,0.674,0.0043,0.6732,0.6725,0.6739,0.9017,0.9221,0.7456

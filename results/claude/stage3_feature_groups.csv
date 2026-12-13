@@ -1,0 +1,195 @@
+feature,group,reason,A_all,B_no_review_volume,C_no_popularity,D_store_page_only,C2_no_popularity_strict
+required_age,characteristic,,True,True,True,True,True
+price,characteristic,,True,True,True,True,True
+log_dlc_count,characteristic,,True,True,True,True,True
+windows,characteristic,,True,True,True,True,True
+mac,characteristic,,True,True,True,True,True
+linux,characteristic,,True,True,True,True,True
+log_achievements,characteristic,,True,True,True,True,True
+log_recommendations,review_volume,Steam store 'recommendations.total' = number of user reviews,True,False,False,False,False
+log_positive,review_volume,SteamSpy positive-review count (same API response as estimated_owners),True,False,False,False,False
+log_negative,review_volume,SteamSpy negative-review count (same API response as estimated_owners),True,False,False,False,False
+log_average_playtime_forever,popularity,SteamSpy playtime: measured from sampled players,True,True,False,False,False
+log_average_playtime_2weeks,popularity,SteamSpy playtime: measured from sampled players,True,True,False,False,False
+log_median_playtime_forever,popularity,SteamSpy playtime: measured from sampled players,True,True,False,False,False
+log_median_playtime_2weeks,popularity,SteamSpy playtime: measured from sampled players,True,True,False,False,False
+discount,characteristic,,True,True,True,True,True
+log_peak_ccu,popularity,"peak concurrent players (SteamSpy, same response as estimated_owners)",True,True,False,False,False
+pct_pos_total,review_other,"% positive reviews (sentiment, not volume)",True,True,True,False,True
+log_num_reviews_total,review_volume,total review count (store page),True,False,False,False,False
+log_num_reviews_recent,review_volume,"review count, last 30 days (store page)",True,False,False,False,False
+reviews_recovered,review_volume,flag built from review counts (pos = neg = 0 but total > 0),True,False,False,False,False
+has_metacritic,review_other,critic coverage (borderline: prominent games get reviewed),True,True,True,False,True
+has_website,characteristic,,True,True,True,True,True
+has_support_email,characteristic,,True,True,True,True,True
+has_notes,characteristic,,True,True,True,True,True
+no_reviews,review_volume,flag: positive + negative == 0,True,False,False,False,False
+is_free,characteristic,,True,True,True,True,True
+price_extreme,characteristic,,True,True,True,True,True
+has_playtime,popularity,flag: SteamSpy has playtime data (only ~10% of games; needs enough players),True,True,False,False,False
+edition_dup,characteristic,,True,True,True,True,True
+edition_primary,characteristic,,True,True,True,True,True
+n_editions,characteristic,,True,True,True,True,True
+release_year,characteristic,,True,True,True,True,True
+release_month,characteristic,,True,True,True,True,True
+release_dow,characteristic,,True,True,True,True,True
+age_days,characteristic,,True,True,True,True,True
+recent_release,characteristic,,True,True,True,True,True
+log_rv_count,review_volume,number of sampled Zenodo reviews (capped at 100),True,False,False,False,False
+rv_pct_up,review_other,% positive among sampled reviews,True,True,True,False,True
+rv_mean_playtime_at_review,popularity,reviewers' playtime (player activity),True,True,False,False,False
+rv_median_playtime_forever,popularity,reviewers' playtime (player activity),True,True,False,False,False
+rv_mean_votes_up,popularity,mean 'helpful' votes on sampled reviews (audience size),True,True,False,False,False
+rv_mean_weighted_vote_score,review_other,Steam helpfulness score (sentiment/quality),True,True,True,False,True
+rv_pct_steam_purchase,review_other,reviewer composition,True,True,True,False,True
+rv_pct_received_for_free,review_other,reviewer composition,True,True,True,False,True
+rv_pct_early_access,review_other,reviewer composition,True,True,True,False,True
+rv_n_languages,review_volume,distinct languages among sampled reviews (grows with review count),True,False,False,False,False
+has_review_sample,review_volume,flag: at least one Zenodo review,True,False,False,False,False
+log_n_languages,characteristic,,True,True,True,True,True
+log_n_audio_languages,characteristic,,True,True,True,True,True
+n_genres,characteristic,,True,True,True,True,True
+n_categories,characteristic,,True,True,True,True,True
+n_tags,popularity,number of user-applied tags (capped at 20; more users -> more tags),True,True,False,False,False
+log_tag_votes_total,popularity,number of user votes on store tags (scales with the user base),True,True,False,False,False
+log_tag_votes_max,popularity,votes on the most-voted tag (scales with the user base),True,True,False,False,False
+log_n_screenshots,characteristic,,True,True,True,True,True
+log_n_movies,characteristic,,True,True,True,True,True
+log_n_package_subs,characteristic,,True,True,True,True,True
+log_len_about,characteristic,,True,True,True,True,True
+log_len_short_desc,characteristic,,True,True,True,True,True
+log_reviews_per_year,review_volume,num_reviews_total / years since release,True,False,False,False,False
+pos_ratio_wilson,review_volume,Wilson lower bound of % positive: depends on the number of reviews,True,False,False,False,False
+recs_per_review,review_volume,ratio of two review counts,True,False,False,False,False
+n_developers,characteristic,,True,True,True,True,True
+n_publishers,characteristic,,True,True,True,True,True
+self_published,characteristic,,True,True,True,True,True
+metacritic_score,review_other,critic score,True,True,True,False,True
+genre_indie,characteristic,,True,True,True,True,True
+genre_casual,characteristic,,True,True,True,True,True
+genre_action,characteristic,,True,True,True,True,True
+genre_adventure,characteristic,,True,True,True,True,True
+genre_simulation,characteristic,,True,True,True,True,True
+genre_strategy,characteristic,,True,True,True,True,True
+genre_rpg,characteristic,,True,True,True,True,True
+genre_early_access,characteristic,,True,True,True,True,True
+genre_free_to_play,characteristic,,True,True,True,True,True
+genre_sports,characteristic,,True,True,True,True,True
+genre_racing,characteristic,,True,True,True,True,True
+genre_massively_multiplayer,characteristic,,True,True,True,True,True
+genre_utilities,characteristic,,True,True,True,True,True
+genre_design___illustration,characteristic,,True,True,True,True,True
+genre_violent,characteristic,,True,True,True,True,True
+genre_education,characteristic,,True,True,True,True,True
+genre_animation___modeling,characteristic,,True,True,True,True,True
+genre_gore,characteristic,,True,True,True,True,True
+genre_video_production,characteristic,,True,True,True,True,True
+genre_game_development,characteristic,,True,True,True,True,True
+genre_software_training,characteristic,,True,True,True,True,True
+genre_audio_production,characteristic,,True,True,True,True,True
+genre_photo_editing,characteristic,,True,True,True,True,True
+genre_unknown,characteristic,,True,True,True,True,True
+genre_nudity,characteristic,,True,True,True,True,True
+genre_sexual_content,characteristic,,True,True,True,True,True
+genre_web_publishing,characteristic,,True,True,True,True,True
+genre_accounting,characteristic,,True,True,True,True,True
+genre_movie,characteristic,,True,True,True,True,True
+genre_documentary,characteristic,,True,True,True,True,True
+genre_episodic,characteristic,,True,True,True,True,True
+genre_short,characteristic,,True,True,True,True,True
+genre_tutorial,characteristic,,True,True,True,True,True
+genre_360_video,characteristic,,True,True,True,True,True
+cat_single_player,characteristic,,True,True,True,True,True
+cat_family_sharing,characteristic,,True,True,True,True,True
+cat_steam_achievements,characteristic,,True,True,True,True,True
+cat_steam_cloud,characteristic,,True,True,True,True,True
+cat_full_controller_support,characteristic,,True,True,True,True,True
+cat_multi_player,characteristic,,True,True,True,True,True
+cat_partial_controller_support,characteristic,,True,True,True,True,True
+cat_steam_trading_cards,residual_popularity,Valve grants trading cards only to games 'that have met our player engagement thresholds' (Steamworks docs),True,True,True,True,False
+cat_pvp,characteristic,,True,True,True,True,True
+cat_co_op,characteristic,,True,True,True,True,True
+cat_steam_leaderboards,characteristic,,True,True,True,True,True
+cat_remote_play_together,characteristic,,True,True,True,True,True
+cat_online_pvp,characteristic,,True,True,True,True,True
+cat_shared_split_screen,characteristic,,True,True,True,True,True
+cat_tracked_controller_support,characteristic,,True,True,True,True,True
+cat_vr_only,characteristic,,True,True,True,True,True
+cat_online_co_op,characteristic,,True,True,True,True,True
+cat_shared_split_screen_pvp,characteristic,,True,True,True,True,True
+cat_stats,characteristic,,True,True,True,True,True
+cat_shared_split_screen_co_op,characteristic,,True,True,True,True,True
+cat_remote_play_on_tv,characteristic,,True,True,True,True,True
+cat_steam_workshop,characteristic,,True,True,True,True,True
+cat_cross_platform_multiplayer,characteristic,,True,True,True,True,True
+cat_includes_level_editor,characteristic,,True,True,True,True,True
+cat_in_app_purchases,characteristic,,True,True,True,True,True
+cat_captions_available,characteristic,,True,True,True,True,True
+cat_vr_supported,characteristic,,True,True,True,True,True
+cat_remote_play_on_tablet,characteristic,,True,True,True,True,True
+cat_remote_play_on_phone,characteristic,,True,True,True,True,True
+cat_mmo,characteristic,,True,True,True,True,True
+tag_indie,characteristic,,True,True,True,True,True
+tag_singleplayer,characteristic,,True,True,True,True,True
+tag_action,characteristic,,True,True,True,True,True
+tag_casual,characteristic,,True,True,True,True,True
+tag_adventure,characteristic,,True,True,True,True,True
+tag_2d,characteristic,,True,True,True,True,True
+tag_simulation,characteristic,,True,True,True,True,True
+tag_strategy,characteristic,,True,True,True,True,True
+tag_3d,characteristic,,True,True,True,True,True
+tag_puzzle,characteristic,,True,True,True,True,True
+tag_atmospheric,characteristic,,True,True,True,True,True
+tag_rpg,characteristic,,True,True,True,True,True
+tag_colorful,characteristic,,True,True,True,True,True
+tag_pixel_graphics,characteristic,,True,True,True,True,True
+tag_story_rich,characteristic,,True,True,True,True,True
+tag_exploration,characteristic,,True,True,True,True,True
+tag_cute,characteristic,,True,True,True,True,True
+tag_first_person,characteristic,,True,True,True,True,True
+tag_arcade,characteristic,,True,True,True,True,True
+tag_fantasy,characteristic,,True,True,True,True,True
+tag_early_access,characteristic,,True,True,True,True,True
+tag_multiplayer,characteristic,,True,True,True,True,True
+tag_funny,characteristic,,True,True,True,True,True
+tag_unknown,residual_popularity,"no user tags: SteamSpy returned no data (6,724 of 6,727 such training games are in the lowest owner bin; 5,756 have every SteamSpy field at the scraper default)",True,True,True,True,False
+tag_horror,characteristic,,True,True,True,True,True
+tag_action_adventure,characteristic,,True,True,True,True,True
+tag_retro,characteristic,,True,True,True,True,True
+tag_shooter,characteristic,,True,True,True,True,True
+tag_relaxing,characteristic,,True,True,True,True,True
+tag_platformer,characteristic,,True,True,True,True,True
+tag_family_friendly,characteristic,,True,True,True,True,True
+tag_sci_fi,characteristic,,True,True,True,True,True
+tag_anime,characteristic,,True,True,True,True,True
+tag_female_protagonist,characteristic,,True,True,True,True,True
+tag_combat,characteristic,,True,True,True,True,True
+tag_top_down,characteristic,,True,True,True,True,True
+tag_controller,characteristic,,True,True,True,True,True
+tag_third_person,characteristic,,True,True,True,True,True
+tag_stylized,characteristic,,True,True,True,True,True
+tag_survival,characteristic,,True,True,True,True,True
+tag_difficult,characteristic,,True,True,True,True,True
+tag_2d_platformer,characteristic,,True,True,True,True,True
+tag_vr,characteristic,,True,True,True,True,True
+tag_open_world,characteristic,,True,True,True,True,True
+tag_mystery,characteristic,,True,True,True,True,True
+tag_psychological_horror,characteristic,,True,True,True,True,True
+tag_cartoony,characteristic,,True,True,True,True,True
+tag_realistic,characteristic,,True,True,True,True,True
+tag_dark,characteristic,,True,True,True,True,True
+tag_visual_novel,characteristic,,True,True,True,True,True
+tag_comedy,characteristic,,True,True,True,True,True
+tag_linear,characteristic,,True,True,True,True,True
+tag_choices_matter,characteristic,,True,True,True,True,True
+tag_physics,characteristic,,True,True,True,True,True
+tag_minimalist,characteristic,,True,True,True,True,True
+tag_point___click,characteristic,,True,True,True,True,True
+tag_fps,characteristic,,True,True,True,True,True
+tag_co_op,characteristic,,True,True,True,True,True
+tag_multiple_endings,characteristic,,True,True,True,True,True
+tag_violent,characteristic,,True,True,True,True,True
+developer_n_train_games,characteristic,,True,True,True,True,True
+publisher_n_train_games,characteristic,,True,True,True,True,True
+developer_te,characteristic,,True,True,True,True,True
+publisher_te,characteristic,,True,True,True,True,True

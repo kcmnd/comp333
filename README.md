@@ -69,5 +69,5 @@ It also generates the exploratory figures and saves the labeled game data for Ph
 - [ ] Slides (~8 slides, 10 min), exported to `slides.pdf`
 
 **Leakage notes:** never use `estimated_owners` / `owners_*` as features. Fit scalers and encoders on the training split only.
-Watch out for review-count features (`positive`, `negative`, `recommendations`, `num_reviews_total`): owner
-estimates for Steam games are commonly derived from review counts, so these features may make the task look easier than it is.
+Review counts (`positive`, `negative`, `recommendations`, `num_reviews_total`) correlate with estimated ownership
+in this dataset. We could not verify whether SteamSpy uses review counts to estimate ownership.

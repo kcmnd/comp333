@@ -1,0 +1,72 @@
+{
+  "spec": {
+    "chosen": "hgb_rs_00",
+    "threshold": 0.7641663757203956,
+    "k": 60,
+    "variant": "A_all",
+    "params": {
+      "learning_rate": 0.11884640362789968,
+      "max_leaf_nodes": 63,
+      "min_samples_leaf": 50,
+      "l2_regularization": 2.718890264522168,
+      "max_features": 0.5,
+      "class_weight": "balanced"
+    }
+  },
+  "threshold": {
+    "chosen": 0.7641663757203956,
+    "test_f1_at_chosen": 0.793984962406015,
+    "test_optimal_threshold (hindsight, not used)": 0.72,
+    "test_f1_at_test_optimal": 0.7945034353529045,
+    "test_f1_range_thr_0.6_to_0.85": [
+      0.7772060224890414,
+      0.7945034353529045
+    ]
+  },
+  "train_cv_test_gap": {
+    "train_f1 (refit on all train, in-sample)": 0.8528780181218247,
+    "cv_f1_tuned (stage 4)": 0.7946400747104059,
+    "test_f1": 0.793984962406015
+  },
+  "leakage_audit": {
+    "label_columns_in_features": [],
+    "train_test_appid_overlap": 0,
+    "test_rows": 16259,
+    "test_is_fixed_split": true,
+    "test_labels_equal_phase1": true,
+    "max_review_timestamp_used": "2025-03-12 23:53:14",
+    "reviews_after_snapshot_used": 0,
+    "developer_te_test_equals_train_only_table": true,
+    "top_single_feature_test_auc": {
+      "log_negative": 0.9032,
+      "log_positive": 0.9022,
+      "log_reviews_per_year": 0.848,
+      "log_recommendations": 0.8158,
+      "log_peak_ccu": 0.7742
+    },
+    "any_single_feature_auc_ge_0.95": false,
+    "test_games_whose_name_is_in_train": 511,
+    "f1_on_those": 0.6542056074766355,
+    "f1_on_the_rest": 0.797273526824978
+  },
+  "shuffled_labels": {
+    "test_f1_at_chosen_threshold": 0.0,
+    "test_auc": 0.3995443352744621,
+    "best_test_f1_any_threshold": 0.2552319309600863,
+    "all_positive_f1": 0.2613484467732449
+  },
+  "confusion_matrix": {
+    "TN": 13452,
+    "FP": 363,
+    "FN": 596,
+    "TP": 1848
+  },
+  "final_test_metrics": {
+    "f1": 0.794,
+    "precision": 0.8358,
+    "recall": 0.7561,
+    "accuracy": 0.941,
+    "roc_auc": 0.9661,
+    "avg_precision": 0.884
+  }
+}

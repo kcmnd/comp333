@@ -1,0 +1,15 @@
+feature,reason,kept_instead
+windows,quasi-constant (0.9997),
+price_extreme,quasi-constant (0.9999),
+edition_dup,quasi-constant (0.9992),
+edition_primary,quasi-constant (0.9995),
+n_editions,quasi-constant (1.0000),
+genre_web_publishing,quasi-constant (0.9990),
+genre_accounting,quasi-constant (0.9997),
+genre_movie,quasi-constant (1.0000),
+genre_documentary,quasi-constant (1.0000),
+genre_episodic,quasi-constant (1.0000),
+genre_short,quasi-constant (1.0000),
+genre_tutorial,quasi-constant (1.0000),
+genre_360_video,quasi-constant (1.0000),
+release_year,|rho|=0.993 with age_days,age_days
