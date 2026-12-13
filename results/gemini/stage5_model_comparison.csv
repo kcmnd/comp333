@@ -1,0 +1,10 @@
+model,feature_mode,mean_f1,std_f1,params
+HGB,FULL,0.7830775042872088,0.006679122514436249,"{'learning_rate': 0.05, 'max_iter': 100, 'max_leaf_nodes': 63, 'class_weight': None}"
+HGB,NON_REDUNDANT,0.7830775042872088,0.006679122514436249,"{'learning_rate': 0.05, 'max_iter': 100, 'max_leaf_nodes': 63, 'class_weight': None}"
+HGB,SELECTED,0.7810813117527349,0.004585842172505078,"{'learning_rate': 0.1, 'max_iter': 200, 'max_leaf_nodes': 63, 'class_weight': None}"
+RF,NON_REDUNDANT,0.780573310494273,0.0052021443469640995,"{'n_estimators': 200, 'max_depth': None, 'class_weight': 'balanced'}"
+RF,FULL,0.7804783841760214,0.006196758093082819,"{'n_estimators': 200, 'max_depth': None, 'class_weight': 'balanced'}"
+RF,SELECTED,0.7798893577403245,0.005348878621382073,"{'n_estimators': 200, 'max_depth': None, 'class_weight': 'balanced'}"
+LR,NON_REDUNDANT,0.7617000083832484,0.0047332494872110034,"{'C': 10.0, 'class_weight': None}"
+LR,FULL,0.7614706755218335,0.004344213489207497,"{'C': 10.0, 'class_weight': None}"
+LR,SELECTED,0.7244106688088279,0.01149507385381766,"{'C': 10.0, 'class_weight': None}"
