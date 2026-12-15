@@ -1,0 +1,11 @@
+model,scope,n_games,f1,precision,recall,accuracy,tp,fp,fn,tn,f1_ci95_low,f1_ci95_high,coverage,note
+claude_pipeline_baseline_hgb,sample_300,300,0.8193,0.8947,0.7556,0.95,34,4,11,251,0.7222,0.9,1.0,baseline of the Claude pipeline
+claude_pipeline_baseline_hgb,full_test_16259,16259,0.7655,0.8702,0.6833,0.9371,1670,249,774,13566,0.7518,0.7791,1.0,reference: matches REPORT.md
+claude_pipeline_final_hgb,sample_300,300,0.8667,0.8667,0.8667,0.96,39,6,6,249,0.7848,0.9321,1.0,
+claude_pipeline_final_hgb,full_test_16259,16259,0.794,0.8358,0.7561,0.941,1848,363,596,13452,0.7811,0.8065,1.0,reference: matches REPORT.md
+gemini_pipeline_final,sample_300,300,0.8605,0.9024,0.8222,0.96,37,4,8,251,0.775,0.9302,1.0,final model of the Gemini pipeline (PR #1)
+gemini_pipeline_final,full_test_16259,16259,0.7802,0.8741,0.7046,0.9403,1722,248,722,13567,0.7665,0.7937,1.0,reference: matches results/gemini/stage6_final_evaluation.json (0.7802)
+claude_direct_llm,sample_300,300,0.814,0.8537,0.7778,0.9467,35,6,10,249,0.716,0.8947,1.0,direct LLM prediction
+gemini_direct_llm,sample_300,300,0.8889,0.8889,0.8889,0.9667,40,5,5,250,0.8148,0.9524,1.0,direct LLM prediction
+all_zero (self-check),sample_300,300,0.0,0.0,0.0,0.85,0,0,45,255,0.0,0.0,1.0,
+all_one (self-check),sample_300,300,0.2609,0.15,1.0,0.15,45,255,0,0,0.1982,0.3193,1.0,
