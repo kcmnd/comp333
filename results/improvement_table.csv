@@ -1,4 +1,4 @@
 step,model,baseline_f1,new_f1,delta,notes
-cleaning,,,,,
-transformation,,,,,
-feature_selection,,,,,
+cleaning,hgb,0.7655,0.7645,-0.0010,Claude step 1g including removal of missing ownership labels
+transformation,hgb,0.7655,0.7897,0.0242,Claude step 2f including review summaries and category encodings
+feature_selection,hgb,0.7655,0.7915,0.0260,Claude variant A with 60 selected features before tuning

@@ -4,9 +4,12 @@
 |---|---|
 | `phase1_reproduction_check.csv` | every number from the Phase One report vs. this recreation (45/46 match; the column count differs, see notebook 01) |
 | `figures/fig2_missing_values.png`, `figures/fig3_boxplots.png` | Phase One Figures 2 and 3, regenerated |
-| `improvement_table.csv` | **TODO Phase 2:** baseline vs. cleaning / transformation / feature selection (binary F1, fixed test set) |
-| `llm_comparison.md` | **TODO Phase 2:** Claude vs. Gemini per stage |
-| `pipeline_vs_direct_llm.csv` | **TODO Phase 2:** baseline, final model, direct LLM prediction on the same test set |
-| `verification.md` | **TODO Phase 2:** verification process + dataset-awareness check |
+| [Improvement table](improvement_table.csv) | Claude-assisted HGB after each preparation step, compared with the same raw baseline of 0.7655. Tuning is separate. |
+| [Comparison by stage](llm_comparison.md) | Both pipelines, human decisions, validation, measured effects and limitations. Start here for the team's interpretation. |
+| [Claude scores](claude/final_results.csv) and [Gemini scores](gemini/final_results.csv) | Baselines, preparation steps and final classifiers on the fixed test set. |
+| [Claude report](claude/REPORT.md) and [Gemini report](gemini/REPORT.md) | Original accounts from each experiment. See the comparison and audit for corrections to the interpretation of review timing, feature counts and class weighting. |
+| [Independent Gemini audit](gemini_audit.md) | Recalculated F1, model input counts, matched class-weight experiments and review timestamps. |
+| [Direct prediction results](pipeline_vs_direct_llm.csv) | Compare the baseline, trained models and chat predictions on the 300 games marked `sample_300`. The full test scores are separate. |
+| Dataset awareness | Pending. The coding sessions already had access to the project files. |
 
 Main metric for every comparison: **binary F1 on the successful class** (`steam_success.evaluate.scores`).
