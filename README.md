@@ -11,7 +11,7 @@ vs. 69,071 unsuccessful games.
 | **Main metric** | Binary F1 on the *successful* class, on the fixed test set `data/splits/test_appids.csv` |
 | **Pipeline assistants** | Claude Opus 5.5 (Claude Code) · Gemini 3 Flash Preview (Gemini CLI) |
 | **Direct prediction chats** | Claude Sonnet 5.5 · Gemini “Deeper analysis” (Neon, High) |
-| **Colab** | _TODO: link_ |
+| **Colab** | [Open in Google Colab](https://colab.research.google.com/drive/1LkUGesdu5lHV8hB_ZgQxnHq_-eXYNCJb?usp=sharing) · [Notebook in this repository](notebooks/02_final_pipeline_colab.ipynb) |
 | **Slides** | `slides.pdf` (_TODO_) |
 | **Due** | December 18, 9:00 am |
 
@@ -21,7 +21,13 @@ vs. 69,071 unsuccessful games.
 
 The two datasets are joined on `appid` (1 game : N reviews; reviews are aggregated per game and LEFT JOINed). See [`data/README.md`](data/README.md).
 
-## Quick start (uses [uv](https://docs.astral.sh/uv/))
+## Run the final pipeline
+
+[Open the team notebook in Colab](https://colab.research.google.com/drive/1LkUGesdu5lHV8hB_ZgQxnHq_-eXYNCJb?usp=sharing) and choose **Runtime → Run all** on a CPU runtime. It downloads the public data, recreates the fixed split and retrains the Claude-assisted classifier at each stage. The direct comparison uses the saved chat answers on the same 300 games. No repository credentials or LLM API keys are needed.
+
+The notebook checks both raw CSVs against their original SHA-256 hashes. If a download is unavailable, upload the corresponding CSV listed under [Data](#data) to the runtime's working directory and rerun the download cell.
+
+## Local development with [uv](https://docs.astral.sh/uv/)
 ```bash
 uv sync                      # create .venv and install the project and its dependencies (+ jupyter dev group)
 uv run steam-download        # download both raw datasets into data/raw/ (~1.1 GB, no Kaggle login needed)
@@ -44,10 +50,11 @@ src/steam_success/           reusable code (also imported by the notebooks)
 data/                        raw (git-ignored, downloaded), processed parquet, fixed test split
 notebooks/
   01_phase1_data_preparation.ipynb   Phase One data integration, analysis, and preparation
-  02_final_pipeline_colab.ipynb      skeleton of the final Colab notebook (one section per stage)
+  02_final_pipeline_colab.ipynb      standalone team pipeline and direct chat comparison
 prompts/                     original conversations indexed by stage and assistant in prompts/README.md
 results/                     figures, validation checks, improvement table, comparisons
-scripts/build_notebooks.py   regenerates the notebooks
+scripts/build_notebooks.py       regenerates both notebooks without outputs
+scripts/build_final_notebook.py  rebuilds only the team notebook from source and saved chat records
 docs/                        course requirements PDF, Phase One report PDF, ERD
 slides.pdf                   (TODO)
 ```
@@ -68,9 +75,11 @@ On the same 16,259 test games, the Claude-assisted classifier scored **0.7940 F1
 - [Improvement table](results/improvement_table.csv) gives the three preparation scores relative to the Claude pipeline's raw baseline. The [results index](results/README.md) links to both experiments.
 - [Direct prediction experiment](prompts/05_direct_llm_prediction/README.md) compares the chat responses with the trained models on the same 300 held-out games. Use the [sample scores](results/pipeline_vs_direct_llm.csv) for this comparison. Only the trained models scored all 16,259 games.
 
-### Remaining deliverables
+### Submission checklist
+
+- [x] Run the final pipeline in Colab and compare the baseline, final model and saved chat predictions on the same 300 games.
 - [ ] Dataset-awareness check (does each LLM already know the dataset?) + verification process
-- [ ] Run the agreed pipeline in Colab, score the baseline, final model and saved chat predictions on the same 300 games, and share with the instructor and TAs.
+- [ ] Confirm the instructor and TAs have view access to the Colab notebook.
 - [ ] Slides (~8 slides, 10 min), exported to `slides.pdf`
 
 **Leakage notes:** never use `estimated_owners` / `owners_*` as features. Fit scalers and encoders on the training split only.

@@ -242,43 +242,6 @@ the label (`prep.LABEL_DERIVED`) and must never be used as features. Scalers her
 reproduce Phase One; in Phase Two fit them on the training split only."""),
 ]
 
-# ---------------------------------------------------------------------------
-# 02 -- Final pipeline skeleton (to become the Colab notebook)
-# ---------------------------------------------------------------------------
-final = [
-    md("""# COMP 333 — Final Pipeline: Steam Game Success (Colab)
-
-**Team:** Muhammad-Huzaifa Mirza · Amil Rumbolt · Omar Morsi · Khaled Chawa · Harout Ishkhanian · Nicolas Sorescu
-**Task:** binary classification — successful = estimated owners ≥ 50,000
-**Main metric:** binary F1 on the *successful* class, on the fixed test set `data/splits/test_appids.csv`
-**LLMs used:** Claude · Gemini _(TODO: exact versions)_
-
-> Skeleton only. Must run top-to-bottom without errors and print F1 after every data-preparation step."""),
-    md("## 0. Setup"),
-    code("""# In Colab: clone the repo and install the package (uncomment)
-# !git clone https://github.com/<org>/<repo>.git && cd <repo> && pip install -q -e .
-import pandas as pd
-from steam_success import config, prep, evaluate"""),
-    md("## 0b. Data discovery (optional)"),
-    md("## 1. Data integration\nDownload both datasets (`steam_success.download.main()`), LEFT JOIN reviews aggregate on `appid`."),
-    code("""from steam_success import download
-download.main()"""),
-    md("## Baseline — model on the collected data *before* any preparation"),
-    code("""# TODO: train baseline on raw (labelled) rows, evaluate on evaluate.load_test_appids()
-results = []  # evaluate.improvement_row(step, baseline_f1, new_f1)"""),
-    md("## 2a. Data preparation — cleaning → retrain → print F1 delta"),
-    code("# TODO"),
-    md("## 2b. Data preparation — transformation → retrain → print F1 delta"),
-    code("# TODO"),
-    md("## 2c. Data preparation — feature selection → retrain → print F1 delta"),
-    code("# TODO"),
-    md("## 3. Modeling"),
-    code("# TODO"),
-    md("## 4. Testing — baseline vs final model vs direct LLM prediction (same test set, same metric)"),
-    code("""# TODO: load LLM predictions from results/llm_direct_predictions_<llm>.csv and score with evaluate.scores()"""),
-]
-
-
 def write(cells, name):
     nb = nbf.v4.new_notebook()
     nb.cells = cells
@@ -290,4 +253,6 @@ def write(cells, name):
 
 if __name__ == "__main__":
     write(phase1, "01_phase1_data_preparation.ipynb")
-    write(final, "02_final_pipeline_colab.ipynb")
+    from build_final_notebook import write_final
+
+    write_final()
