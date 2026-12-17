@@ -2,7 +2,7 @@
 
 - **Date:** TODO
 - **Team member:** TODO (who ran the chat)
-- **Model / interface:** TODO (exact Gemini model, e.g. Gemini 4 Neon, and settings such as temporary chat)
+- **Model / interface:** Gemini 3 Flash Preview (`gemini-3-flash-preview`, the model that built the Gemini pipeline), TODO: where it was run (AI Studio or Gemini CLI) and settings (web search / grounding and code execution off)
 - **Input:** the prompt below, plus the full text of `results/claude/REPORT.md` pasted into the chat. The critic did **not** see `results/gemini_audit.md` or `results/llm_comparison.md`.
 
 ## Prompt

@@ -1,8 +1,8 @@
 # Cross-critique · Claude critiques the Gemini pipeline
 
-- **Date:** December 15, 2026
+- **Date:** December 17, 2026
 - **Team member:** Nicolas Sorescu
-- **Model / interface:** Claude Sonnet 5.5, effort High, claude.ai web app in an incognito chat (no memory, no project files, no web search)
+- **Model / interface:** Claude Opus 5.5 (the model that built the Claude pipeline), effort High, claude.ai web app in an incognito chat (no memory, no project files, web search off)
 - **Input:** the prompt below, plus the full text of `results/gemini/REPORT.md` (160 lines) pasted as an attachment. The critic did **not** see `results/gemini_audit.md` or `results/llm_comparison.md`, so every issue it raised was found without the team's own findings.
 
 ## Prompt
@@ -25,52 +25,80 @@ REPORT:
 ## Response
 Copied unedited with the chat's copy button. The chat's thinking summary is not included.
 
-## 1. Main problems
+# Skeptical review: Steam success pipeline (Gemini)
 
-**1. The model probably predicts success from its consequences.**
-> "Features derived from review counts or CCU at the time of the March 2025 scrape may contain information not available at the game's actual release date"
+## 1. Most important problems
 
-This is filed as a limitation, but it could invalidate the whole task. Review counts, concurrent players and playtime are results of having owners, and owner estimates are often inferred from such signals. This is target-proxy leakage, not just a timing issue, and a random split cannot detect it. The report gives no feature list, no ablation and no importance ranking, so there is no way to know how much of 0.78 is proxy.
+**1. The label is probably predicted from proxies of itself, not just from "temporal" leakage.**
+> "Features derived from review counts or CCU at the time of the March 2025 scrape may contain information not available at the game's actual release date, potentially inflating predictive performance."
+
+The report calls this a limitation. It is more serious than that. Steam owner ranges are commonly estimated from review counts (SteamSpy- or Boxleiter-style methods). Several features are measured at the same snapshot as the label:
+
+- `positive`, `negative`, `num_reviews_total`, `recommendations`
+- `peak_ccu` and playtime fields
+- the per-game aggregates from the Zenodo `reviews.csv`
+
+These are close to the label's own inputs, not causes of success. The biggest gain in the table comes at Stage 3, which is exactly where "review aggregation" was added. There is no ablation showing how much of the 0.78 survives without these features. Until that exists, the task is mostly "reconstruct SteamSpy's estimate," not "predict success."
 
 **2. The test set was used as a development set.**
-> "each validated using a fixed test split" / "This stage achieved the highest test F1 (0.7820)" / "Reproduced an F1 of 0.7802"
+> "each validated using a fixed test split" / "This stage achieved the highest test F1 (0.7820)"
 
-Test F1 was inspected after each stage, so Stage 6 is a rerun, not an unseen evaluation. Picking the final model by CV helps, but the pipeline it came from was built while watching test scores.
+Stages 0–4 were each scored on the test set, and later decisions built on those scores. The table also lists a test F1 of 0.7802 under Stage 5, before Stage 6 supposedly ran the "final" test. Section 6 then compares tuned and default models on test. So the "fixed held-out test set" is not held out. The careful CV in Intervention #5 cannot fix this, because feature-engineering choices were already made while looking at test scores.
 
-**3. Most reported differences are indistinguishable from noise.**
-> "Improved F1 to 0.7651" / "**0.7831** (Best Overall)"
+**3. No uncertainty is reported, and most deltas are noise.**
+> "Stage 1: Cleaning … -0.0005" / "Stage 2: Outliers … +0.0009" / "HGB (Full Features): 0.7831 … Random Forest (Non-Redundant): 0.7806"
 
-From your confusion matrix, the standard error of test F1 is about 0.007, or roughly ±0.014 at 95%. Paired comparisons are tighter, but none were run. The changes of -0.0005 and +0.0009 show nothing. HGB beats Random Forest by 0.0025 in CV with no fold variance reported.
+With about 2,444 positives, the standard error of test F1 is roughly ±0.009, so a 95% interval is about ±0.017. Paired bootstrap differences would be tighter, but likely still larger than 0.001–0.002. That means Stages 1, 2, 4 and 5 cannot be distinguished from each other or from Stage 3. The CV comparison reports means only, with no fold standard deviation, so "Best Overall" is unsupported.
 
-**4. The feature engineering story is unsupported.**
-> "the specific engineered features provided varied representations of skewed data"
+The table also measures every stage against the baseline. This hides that Stages 4 and 5 are regressions relative to Stage 3.
 
-Trees gain essentially nothing from log or scaled copies of a column. The Stage 3 gain more likely comes from the new review aggregates or date features, which points back to problem 1. Likewise, the Stage 4 drop doesn't show "collective signal": it is small, and permutation importance understates correlated features, which 188 columns of transformed duplicates will have in abundance.
+**4. The feature engineering and selection mechanics don't fit the model.**
+> "log transforms, and multiple scalings" / "While tree-based models are often transformation-invariant, the specific engineered features provided varied representations of skewed data."
 
-**5. The decision threshold was apparently never tuned, and the class-weight finding is misread.**
-> "`class_weight='balanced'` consistently resulted in **lower** F1 scores"
+HGB bins each feature by quantiles. A log transform, standard scaling or min-max scaling of the same column produces essentially the same bins, so the model gains nothing from them. Most of the jump from 40 to 188 features is therefore redundant copies of the same information. Any Stage 3 gain must come from the date-derived and review features.
 
-Balancing shifts the effective threshold. Comparing at a fixed cutoff only shows that this particular shift overshot. With precision at 0.874 and recall at 0.705, a lower threshold is the obvious thing to try. "Iteration 1 vs 2" may also differ in other hyperparameters.
+These copies then break Stage 4. Permutation importance with near-duplicate features spreads importance across the copies: when one copy is permuted, the model falls back on another. Each copy then looks unimportant, and selection can drop every copy of a useful feature. That explains the Stage 4 drop more simply than the report's explanation:
+> "indicates that some engineered features provided collective signal despite redundancy"
 
-## 2. Changes most likely to raise test F1
+**5. The class-weight conclusion confuses weighting with the decision threshold, and the threshold is never tuned.**
+> "Experiments with `class_weight='balanced'` consistently resulted in **lower** F1 … dropped from **0.7803** (Iteration 1) to **0.7324** (Iteration 2)"
 
-The gains are my judgment, not measurements, and they aren't additive. Choose everything by CV on training data only.
+"Iteration 1" and "Iteration 2" are different random-search draws, so other hyperparameters changed too. This is not a controlled comparison.
 
-| Change | Estimated gain |
-|---|---|
-| Tune the threshold on out-of-fold probabilities (likely around 0.35–0.45) | +0.01 to +0.02 |
-| Add the information lost to the 255-level filter: multi-hot tags and genres, plus developer and publisher track record from earlier releases only | +0.005 to +0.02 |
-| Search far more than 10 configurations, including more iterations, regularization and early-stopping settings | +0.000 to +0.01 |
+More importantly, balanced weighting mainly shifts predicted probabilities. Evaluated at a fixed 0.5 cutoff, it overshoots toward recall. The final model shows the opposite imbalance: precision 0.874, recall 0.705. That pattern points to a threshold set too high for F1, and the pipeline never tunes it.
 
-Removing proxy features would probably *lower* F1, possibly by 0.2 or more. Do it anyway if the goal is pre-release prediction.
+## 2. Changes most likely to improve test F1
+
+These estimates assume the current feature set. If the proxy features from problem 1 are removed, expect a large drop first.
+
+1. **Tune the decision threshold on out-of-fold probabilities.**
+   - Choose the F1-maximizing cutoff from the 5-fold CV predictions, then apply it once to test.
+   - With precision and recall this lopsided, the optimum is likely around 0.3–0.4 rather than 0.5.
+   - Expected gain: **+0.01 (range +0.005 to +0.02)**. It is the cheapest and most reliable of the three.
+
+2. **Recover the information thrown away by the >255-level filter (Intervention #2).**
+   - Developer and publisher: out-of-fold target encoding, or better, the publisher's prior success rate computed only from games released earlier.
+   - Tags, genres and categories: multi-hot encoding of the top ~200 values.
+   - Language counts.
+   - Alternatively, use CatBoost, which handles high-cardinality categoricals natively.
+   - Expected gain: **+0.005 to +0.02**, smaller if review counts stay in, since they already absorb much of this signal.
+
+3. **Fix the tuning.**
+   - Drop the monotone duplicate features.
+   - Allow up to 1,000–2,000 iterations with early stopping.
+   - Search `l2_regularization` and `min_samples_leaf`.
+   - Run about 100 trials instead of 10, and include the default configuration as a candidate.
+   - The winner (lr 0.05, max_iter 100, no early stopping) is probably under-trained. That would explain why plain defaults scored higher on test.
+   - Expected gain: **+0.003 to +0.01**.
 
 ## 3. Conclusions I would not trust
 
-- **0.7802 as predictive performance.** It may describe how well current popularity signals recover current owner estimates. The metrics are arithmetically consistent with the confusion matrix, but that says nothing about validity.
-- **HGB as the best model.** The margin is tiny, the search was small and the features are suspect.
-- **"Balanced" weighting hurts.** It is confounded with the threshold.
-- **The Stage 1 account.** It says features were dropped, yet the count stays 40 → 40. "Necessary for data integrity" is asserted, not shown.
-- **The population evaluated.** An 80/20 split with 16,259 test games implies about 81k games, not 95k. The roughly 14k missing need explaining, as does the mapping of owner ranges to the 50,000 cutoff.
-- **The LLM-process narrative.** The report says the `response_*.md` files are "**generated summaries** synthesized to illustrate" decision-making. They are not evidence of what Gemini said. Check every intervention claim against the raw transcripts; matching SHA-256 hashes only show that the copies are identical.
-
-**First experiment to run:** remove every post-release feature, rerun CV, and report the mean and spread next to the current result. That tells you whether there is a real predictive model here.
+- **That 0.7802 measures ability to predict commercial success.** It mainly measures agreement with a label built from the same snapshot data (problem 1). It is also not an unbiased test estimate (problem 2).
+- **That "Transformation" helped.** Log and scaling transforms are no-ops for HGB. Any gain belongs to the review and date features, and that review signal is the leakage concern.
+- **The Stage 4 explanation of "collective signal."** It is better explained by how permutation importance behaves with duplicate features.
+- **That cleaning was "necessary for data integrity."** No evidence is given. The report also never shows whether any stage dropped rows from the test set. If one did, the stages were not scored on the same 16,259 games.
+- **"Hyperparameter Stability."** Nothing shows the tuned configuration was more stable across folds, since no fold variance is reported. The simpler reading is noise plus an under-sized search.
+- **"Balanced weighting hurts F1."** The comparison is uncontrolled and evaluated at a fixed threshold.
+- **The model ranking (HGB > RF > LR).** HGB and RF differ by 0.0025 in CV with no variance shown.
+- **The labeling of Intervention #1 as target-leakage prevention.** Learning a category vocabulary from test data is not target leakage. The label itself is also not fully specified: the source field is binned ("20000 – 50000", "50000 – 100000"), and the report doesn't say which bound defines "≥ 50,000."
+- **The provenance claims.** Hashing transcripts "after exiting Gemini CLI" only shows they haven't changed since hashing, not that they are complete or original. Files presented as Gemini responses are admitted to be "generated summaries synthesized to illustrate" decisions. They should not be cited as evidence of what the LLM actually proposed.
