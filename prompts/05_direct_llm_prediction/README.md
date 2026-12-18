@@ -13,9 +13,11 @@ For each LLM we opened a new chat per batch, attached `train_examples.csv` and t
 - Gemini: gemini.google.com, paid account, model "Deeper analysis" (Neon), thinking level High, Google Search, Deep Research and Canvas off. Run on Dec 13, 2026, around 5 PM ET. Record: [`gemini/`](gemini/).
 - Claude: claude.ai, Free plan, Sonnet 5.5, effort High. Opus was not offered on Free and there was no web search toggle. Run on Dec 13, 2026, around 7:40 PM ET. Record: [`claude/`](claude/).
 
-For the trained side we scored the saved test predictions of each pipeline on the same 300 appids:
-- Claude pipeline: the baseline and the final model (HistGradientBoosting), from `data/processed/claude/predictions/`.
-- Gemini pipeline: the final model from stage 6 (HistGradientBoosting), from `data/processed/gemini/predictions/stage6_final_predictions.parquet` on the `gemini-pipeline` branch. That branch only saves the final predictions, so we have no baseline of the Gemini pipeline on the sample. Its baseline F1 on the full test set is 0.7642, as reported in `results/gemini/REPORT.md`.
+We scored both pipelines’ baseline and final predictions on the same 300 game IDs. We used the saved Claude predictions and Gemini’s Stage 6 predictions. The original Gemini run saved only its final predictions, so we reran [Stage 0](../../src/steam_success/gemini/stage0_baseline.py) with the same training split and estimator.
+
+### Reproduce the Gemini baseline
+
+From the repository root with the [raw Kaggle file](../../data/README.md) in place, run `uv run python scripts/score_gemini_baseline.py`. The [script](../../scripts/score_gemini_baseline.py) trains on 65,033 games and checks the full test F1 against 0.7642. It matches the 300 games by Steam ID, verifies their labels and refreshes the Gemini baseline in [sample predictions](../../results/pipeline_sample_predictions.csv) and [comparison scores](../../results/pipeline_vs_direct_llm.csv). It leaves the original stage results unchanged.
 
 Everything is scored with `steam_success.evaluate.scores`. The confidence intervals come from 2,000 bootstrap resamples (seed 42).
 
@@ -41,6 +43,7 @@ On the Claude side the trained pipeline is ahead of direct Claude by 0.0527. On 
 | Model | F1 | Precision | Recall | TP | FP | FN | F1 95% CI |
 |---|---|---|---|---|---|---|---|
 | Gemini, direct | 0.8889 | 0.8889 | 0.8889 | 40 | 5 | 5 | 0.8148 to 0.9524 |
+| Gemini pipeline, baseline | 0.8706 | 0.9250 | 0.8222 | 37 | 3 | 8 | 0.7857 to 0.9388 |
 | Claude pipeline, final | 0.8667 | 0.8667 | 0.8667 | 39 | 6 | 6 | 0.7848 to 0.9321 |
 | Gemini pipeline, final | 0.8605 | 0.9024 | 0.8222 | 37 | 4 | 8 | 0.7750 to 0.9302 |
 | Claude pipeline, baseline | 0.8193 | 0.8947 | 0.7556 | 34 | 4 | 11 | 0.7222 to 0.9000 |
@@ -51,17 +54,17 @@ On the Claude side the trained pipeline is ahead of direct Claude by 0.0527. On 
 
 The review rule predicts success when `reviews_positive` is at least 265. That cutoff is the best one on the 400 training examples, so it never saw the test games. I added it to see how far one popularity column goes.
 
-On the full test set (16,259 games) the Claude pipeline's final model has F1 0.7940 and its baseline 0.7655. The Gemini pipeline's final model has 0.7802, and its baseline is 0.7642 as reported by mrz. The LLMs were not run on the full set. The sample turned out easier than the full set for every trained model: the Claude final model scores 0.8667 on it versus 0.7940 on everything, and the Gemini final model 0.8605 versus 0.7802. So sample numbers should only be compared with each other.
+Both Gemini models found 37 of 45 successes on the sample. The baseline made three false alarms and the final model made four, so the baseline scored slightly higher (0.8706 versus 0.8605). On all 16,259 test games, the final model scored higher (0.7802 versus 0.7642). Claude’s baseline and final scores on the full set were 0.7655 and 0.7940. The direct chats only predicted the 300 sampled games.
 
-F1 by batch:
+### F1 by batch
 
-| Batch | Claude, direct | Gemini, direct | Claude pipeline, final | Gemini pipeline, final | Claude pipeline, baseline |
-|---|---|---|---|---|---|
-| 1 | 0.8148 | 0.9333 | 0.8966 | 0.9032 | 0.8889 |
-| 2 | 0.8276 | 0.9333 | 0.9032 | 0.9333 | 0.8667 |
-| 3 | 0.8000 | 0.8000 | 0.8000 | 0.7200 | 0.6923 |
+| Batch | Claude, direct | Gemini, direct | Claude pipeline, final | Gemini pipeline, final | Claude pipeline, baseline | Gemini pipeline, baseline |
+|---|---|---|---|---|---|---|
+| 1 | 0.8148 | 0.9333 | 0.8966 | 0.9032 | 0.8889 | 0.9286 |
+| 2 | 0.8276 | 0.9333 | 0.9032 | 0.9333 | 0.8667 | 0.9333 |
+| 3 | 0.8000 | 0.8000 | 0.8000 | 0.7200 | 0.6923 | 0.7407 |
 
-Gemini predicted 45 successful games, the Claude final model 45, the Gemini final model 41, Claude 41 and the baseline 38. Claude and Gemini gave the same answer on 284 of the 300 games (94.7%), and the two final pipelines agree on 292 of them (97.3%). Of the 45 successful games, 34 were found by both LLMs and 4 by neither.
+Gemini predicted 45 successful games, the Claude final model 45, the Gemini final model 41, Claude in chat 41, the Gemini baseline 40 and the Claude baseline 38. Claude and Gemini gave the same answer on 284 of the 300 games (94.7%), and the two final pipelines agree on 292 of them (97.3%). Of the 45 successful games, 34 were found by both LLMs and 4 by neither.
 
 Where the LLMs and pipelines disagree on correctness:
 - Claude direct against the Claude final model: the final model was right and Claude wrong on 7 games, and the reverse on 3.
@@ -70,14 +73,13 @@ Where the LLMs and pipelines disagree on correctness:
 
 ## Caveats
 
-- The sample is small. With 45 successful games, one game moves F1 by about 0.01 to 0.02, and the confidence intervals of all five rows overlap a lot. Direct Gemini's lead over the Gemini pipeline is a few games, and so is the Claude pipeline's lead over direct Claude. None of the disagreement splits above is clear (sign tests give p between about 0.21 and 0.77). We can say the LLMs are in the same range as both trained pipelines on this sample. We can't say which is better.
+- The sample is small. With 45 successful games, one game moves F1 by about 0.01 to 0.02, and the confidence intervals of all six model and chat results overlap a lot. Direct Gemini's lead over the Gemini pipeline is a few games, and so is the Claude pipeline's lead over direct Claude. None of the disagreement splits above is clear (sign tests give p between about 0.21 and 0.77). We can say the LLMs are in the same range as both trained pipelines on this sample. We can't say which is better.
 - Both LLMs ran code on the data. Claude's chats showed "Ran 3 or 4 commands" before the reply, and Gemini showed a "Show code" link. We didn't capture what the code was, so some of their performance may come from fitting a quick model to the 400 examples. That makes this a comparison with an LLM that is partly acting as a modeller, not only judging by reading.
 - The inputs include popularity columns (reviews, recommendations, peak players) that are strongly tied to the owners label, as the pipeline stages found. That makes the task easier for the LLMs too. For scale, the single review rule above gets 0.7579. Both LLMs are above it.
-- An LLM may recognise some games by name and remember how popular they were. We can't separate that from pattern finding here. Harout's dataset awareness check in `prompts/06_dataset_awareness_check/` looks at what each LLM already knows about the data.
+- An LLM may recognise some games by name and remember how popular they were. We can't separate that from pattern finding here. The [dataset awareness check](../../results/dataset_awareness_report.md) looks at what each LLM already knows about the data.
 - The two LLMs did not run under equal conditions. Gemini was on a paid account with its deeper analysis model, Claude was on the Free plan with Sonnet 5.5. Claude also had its default memory setting on. Each chat was run once, so another run could give a slightly different answer.
 - Gemini's first reply for batch 2 had only 80 rows. We sent the follow-up prompt, and it returned the 20 missing rows, all predicted 0. None of those 20 games is successful, so those predictions were right.
 - The LLMs can't cover the full test set at this cost. At 100 games per chat, 16,259 games would take about 163 chats per LLM, each with the 400 examples attached.
-- The Gemini pipeline's predictions are on its PR branch and aren't merged into main yet. The committed `results/pipeline_sample_predictions.csv` already holds its sample predictions, so the Colab cell works either way.
 
 ## Why the trained pipelines are still the ones to use
 
@@ -91,5 +93,5 @@ Both pipelines score every one of the 16,259 test games, and they can be rerun f
 - [`slide_numbers.md`](slide_numbers.md): numbers for the "pipeline vs direct LLM" slide
 - `../../results/llm_direct_predictions_claude.csv` and `..._gemini.csv`: the 300 predictions (`appid,prediction`)
 - `../../results/pipeline_vs_direct_llm.csv`: the table above, plus the full test set rows for the trained pipelines
-- `../../results/pipeline_sample_predictions.csv`: saved predictions of the Claude pipeline (baseline and final) and the Gemini pipeline (final) on the 300 games
+- `../../results/pipeline_sample_predictions.csv`: saved baseline and final predictions for both pipelines on the 300 games
 - `../../notebooks/05_direct_llm_cell.py`: the Colab cell that rebuilds the comparison table and the matched pairs

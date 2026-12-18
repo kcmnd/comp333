@@ -1,7 +1,7 @@
 # %% [markdown]
 # ## 4b. Direct LLM prediction vs the trained pipelines (same 300-game test sample, same metric)
 # Claude and Gemini each predicted 300 games from the fixed test set directly (3 chats of 100, with 400 labelled train games attached).
-# The Claude pipeline (baseline and final) and the Gemini pipeline (final) are scored on the same 300 appids.
+# Both pipelines (baseline and final) are scored on the same 300 appids.
 # Matched comparisons: Claude pipeline vs direct Claude, Gemini pipeline vs direct Gemini.
 # Missing or invalid LLM rows would count as wrong.
 # Files used: prompts/05_direct_llm_prediction/inputs/ (labels, train examples, test batches), results/llm_direct_predictions_*.csv,
@@ -55,14 +55,16 @@ assert len(truth) == 300 and truth.success.sum() == 45
 # 2) trained pipelines on the same appids (saved parquet files if present, else the saved sample predictions)
 #    each entry: name, parquet path, true-label column, prediction column, column in the sample CSV
 saved = pd.read_csv(RESULTS / "pipeline_sample_predictions.csv").set_index("appid")
+assert saved.index.is_unique and saved.loc[truth.appid, "y_true"].tolist() == truth.success.tolist()
 sources = {
     "Claude pipeline, baseline (HGB)": (CLAUDE_PRED / "baseline__hgb.parquet", "y_true", "y_pred", "baseline_hgb_pred"),
     "Claude pipeline, final (HGB)": (CLAUDE_PRED / "stage5_final_A_all.parquet", "y_true", "y_pred", "final_pipeline_hgb_pred"),
+    "Gemini pipeline, baseline (HGB)": (None, None, None, "gemini_pipeline_baseline_pred"),
     "Gemini pipeline, final (HGB)": (GEMINI_PRED, "true_label", "pred_label", "gemini_pipeline_final_pred"),
 }
 pipe, full = {}, []
 for name, (path, ycol, pcol, csvcol) in sources.items():
-    if USE_LIVE_PIPELINE and path.exists():
+    if USE_LIVE_PIPELINE and path is not None and path.exists():
         d = pd.read_parquet(path).set_index("appid")
         assert set(truth.appid) <= set(d.index), f"sample appids missing from {path.name}"
         assert (d.loc[truth.appid, ycol].astype(int).to_numpy() == truth.success.to_numpy()).all(), f"labels differ in {path.name}"

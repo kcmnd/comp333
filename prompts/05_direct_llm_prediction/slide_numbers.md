@@ -10,6 +10,7 @@
 | Model (same 300 games) | F1 | Precision | Recall | TP / FP / FN | F1 95% CI |
 |---|---|---|---|---|---|
 | Gemini, direct | 0.8889 | 0.8889 | 0.8889 | 40 / 5 / 5 | 0.815 to 0.952 |
+| Gemini pipeline, baseline | 0.8706 | 0.9250 | 0.8222 | 37 / 3 / 8 | 0.786 to 0.939 |
 | Claude pipeline, final | 0.8667 | 0.8667 | 0.8667 | 39 / 6 / 6 | 0.785 to 0.932 |
 | Gemini pipeline, final | 0.8605 | 0.9024 | 0.8222 | 37 / 4 / 8 | 0.775 to 0.930 |
 | Claude pipeline, baseline | 0.8193 | 0.8947 | 0.7556 | 34 / 4 / 11 | 0.722 to 0.900 |
