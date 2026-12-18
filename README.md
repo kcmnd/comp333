@@ -73,6 +73,7 @@ On the same 16,259 test games, the Claude-assisted classifier scored **0.7940 F1
 - [Cross-critique](results/cross_critique.md) checks each assistant’s criticism of the other pipeline against the code and saved results.
 - [Stage-by-stage comparison](results/llm_comparison.md) covers our requests, the assistants' proposals, the changes we made and how we checked them.
 - The [conversation index](prompts/README.md) links to the original exchanges for each stage.
+- The [grading and TA verification index](prompts/README.md#grading--ta-verification-index) maps each stage to the files and line numbers that document it.
 - [Improvement table](results/improvement_table.csv) gives the three preparation scores relative to the Claude pipeline's raw baseline. The [results index](results/README.md) links to both experiments.
 - [Direct prediction experiment](prompts/05_direct_llm_prediction/README.md) compares the chat responses with the trained models on the same 300 held-out games. Use the [sample scores](results/pipeline_vs_direct_llm.csv) for this comparison. Only the trained models scored all 16,259 games.
 
@@ -81,7 +82,7 @@ On the same 16,259 test games, the Claude-assisted classifier scored **0.7940 F1
 - [x] Run the final pipeline in Colab and compare the baseline, final model and saved chat predictions on the same 300 games.
 - [x] [Dataset-awareness check for both direct chats](results/dataset_awareness_report.md) and [pipeline verification](results/llm_comparison.md)
 - [ ] Confirm the instructor and TAs have view access to the Colab notebook.
-- [ ] Slides (~8 slides, 10 min), exported to `slides.pdf`
+- [x] Slides (~8 slides, 10 min), exported to `slides.pdf`
 
 **Leakage notes:** never use `estimated_owners` / `owners_*` as features. Fit scalers and encoders on the training split only.
 Review counts (`positive`, `negative`, `recommendations`, `num_reviews_total`) correlate with estimated ownership

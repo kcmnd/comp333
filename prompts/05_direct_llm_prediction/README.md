@@ -83,7 +83,36 @@ Where the LLMs and pipelines disagree on correctness:
 
 ## Why the trained pipelines are still the ones to use
 
-Both pipelines score every one of the 16,259 test games, and they can be rerun from the repo with the same numbers. On the full set the Claude final model has F1 0.7940 (95% CI 0.7811 to 0.8065) and the Gemini final model 0.7802 (95% CI 0.7665 to 0.7937), so we know how they do on all the data, not only on 300 games. The LLM results come from three manual chats each, with settings we only partly control and tool use we didn't record. On the sample the LLMs are not clearly better than either pipeline, and direct Claude is below the Claude pipeline. The pipelines also train on about 65,000 labelled games, while the LLMs saw 400.
+Both pipelines score every one of the 16,259 test games, and they can be rerun from the repo with the same numbers. On the full set the Claude final model has F1 0.7940 (95% CI 0.7811 to 0.8065) and the Gemini final model 0.7802 (95% CI 0.7665 to 0.7937), so we know how they do on all the data, not only on 300 games. The LLM results come from three manual chats each, with settings we only partly control. We recorded the code they ran afterwards, in the follow-up section below. On the sample the LLMs are not clearly better than either pipeline, and direct Claude is below the Claude pipeline. The pipelines also train on about 65,000 labelled games, while the LLMs saw 400.
+
+## How Each Model Made Its Predictions (Follow-up Reasoning & Code)
+
+The saved transcripts show that both LLMs ran code, but not what the code did. After the presentation on Dec 18, 2026, the TA asked how the LLMs made their predictions. We went back to the same six original chat threads and asked each one to explain, with this follow-up prompt:
+
+> Explain in detail how you made your predictions for this batch of 100 test games: what patterns, features, thresholds, or heuristics you relied on, whether you ran any code or calculations (and if so, what it did), and why you predicted 1 vs 0 for typical positive and negative examples.
+
+Each file below has that follow-up and the LLM's answer. It also has the code Gemini ran behind its "Show code" link, or the commands Claude ran, from the original prediction turn, copied from the chat. These are later explanations of the Dec 13 runs, not new prediction runs, and the saved predictions did not change.
+
+- Gemini 4 Neon: [batch 1](gemini/batch1_reasoning.md), [batch 2](gemini/batch2_reasoning.md), [batch 3](gemini/batch3_reasoning.md)
+- Claude Sonnet 5.5: [batch 1](claude/batch1_reasoning.md), [batch 2](claude/batch2_reasoning.md), [batch 3](claude/batch3_reasoning.md)
+
+**Gemini 4 Neon** trained scikit-learn models on the 400 labelled examples in all three batches, blended several of them, tuned the decision threshold for F1 on cross-validated predictions, and then changed a few borderline calls by hand.
+
+| Batch | What Gemini says it did |
+|---|---|
+| 1 | Tried six models with 10-fold cross-validation and averaged the probabilities of the top four (Random Forest, Gradient Boosting, HistGradientBoosting, L1 logistic regression). Made two manual overrides on borderline games. |
+| 2 | Blended five models (logistic regression, Random Forest, Extra Trees, Gradient Boosting, HistGradientBoosting) with 5 repeats of 5-fold cross-validation. Reviewed the top candidates by hand and made judgment calls, including two manual overrides (Rhome to 0, Wilmot's Warehouse to 1). |
+| 3 | Tried seven models with 10-fold cross-validation and blended five of them. Used the threshold 0.28 as a starting point, then overrode five borderline games by hand to end up with 15 positives. |
+
+**Claude Sonnet 5.5** worked differently from batch to batch.
+
+| Batch | What Claude says it did |
+|---|---|
+| 1 | Ran two quick pandas checks of review-count and recommendation cutoffs, trained no model, and wrote the 100 predictions by hand. It predicted 1 at roughly 600 or more total reviews, or hundreds of recommendations. |
+| 2 | Trained a Random Forest on 15 features with 5-fold cross-validation (out-of-fold F1 about 0.77 at a 0.5 threshold). Its final CSV did not follow that threshold: it changed five model positives to 0 by hand (Quintet, The Last Plague: Blight, Solarix, Blue Rider, Wilmot's Warehouse). |
+| 3 | Ran code only on the training file to compare medians and sweep review and peak CCU cutoffs. It read the test rows by eye and predicted 1 at roughly 400 or more total reviews, using recommendations as a cross-check and brands or studios as tie-breakers. |
+
+This fills in the caveat above about code we hadn't captured. In the direct chats the LLMs often built or applied a model of their own: Gemini in every batch and Claude in batch 2. In batches 1 and 3 Claude used review-count rules instead.
 
 ## Files
 
@@ -95,3 +124,4 @@ Both pipelines score every one of the 16,259 test games, and they can be rerun f
 - `../../results/pipeline_vs_direct_llm.csv`: the table above, plus the full test set rows for the trained pipelines
 - `../../results/pipeline_sample_predictions.csv`: saved baseline and final predictions for both pipelines on the 300 games
 - `../../notebooks/05_direct_llm_cell.py`: the Colab cell that rebuilds the comparison table and the matched pairs
+- [`gemini/batch*_reasoning.md`](gemini/) and [`claude/batch*_reasoning.md`](claude/): the follow-up explanations and original code runs for each batch (see the section above)
