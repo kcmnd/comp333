@@ -29,14 +29,40 @@ Yes, on the same test set. The Gemini pipeline's stage 6 predictions cover exact
 
 ### Matched comparison
 
-Run `uv run --offline python notebooks/05_direct_llm_cell.py` from the repository root to compare the saved predictions on the same 300 games, 45 of them successful. The [script](../../notebooks/05_direct_llm_cell.py) prints the scores without retraining or contacting either chat.
+All three comparisons use the same 300 games, including 45 successes. Differences use the displayed F1 scores.
 
 | Pair | Pipeline F1 | Direct LLM F1 | Direct minus pipeline |
 |---|---|---|---|
-| Claude pipeline vs Claude direct | 0.8667 | 0.8140 | -0.0527 |
-| Gemini pipeline vs Gemini direct | 0.8605 | 0.8889 | +0.0284 |
+| Claude-assisted final classifier (Colab) vs Sonnet 5.5 | 0.8667 | 0.8140 | -0.0527 |
+| Claude-assisted final classifier (Colab) vs Gemini 4 Neon | 0.8667 | 0.8889 | +0.0222 |
+| Gemini-assisted final classifier vs Gemini 4 Neon | 0.8605 | 0.8889 | +0.0284 |
 
-On the Claude side the trained pipeline is ahead of direct Claude by 0.0527. On the Gemini side direct Gemini is ahead of the Gemini pipeline by 0.0284. Both gaps are small next to the confidence intervals below, which overlap widely.
+### Why the F1 scores differed
+
+**The Colab classifier found 39 of 45 successes and Sonnet found 35. Each made six false alarms. Neon beat the Colab classifier by finding one more success with one fewer false alarm.** F1 rewards finding successes and penalizes both misses and false alarms. We matched the [classifier predictions](../../results/pipeline_sample_predictions.csv) and the [Sonnet](../../results/llm_direct_predictions_claude.csv) and [Neon](../../results/llm_direct_predictions_gemini.csv) answers to the [labels](inputs/sample_300_labels.csv) by Steam ID.
+
+**Why Sonnet missed more successes.** The two methods shared four false alarms and each made two others. With the false alarm count tied, the extra successes improved both precision and recall. The Colab classifier caught five successes that Sonnet missed, and Sonnet caught one that the classifier missed (*Creeper World IXE*).
+
+In [batch 1](claude/batch1_reasoning.md?plain=1#L196-L219), Sonnet described using roughly 600 total reviews or hundreds of recommendations as signs of success. It missed *Defold* and *A Game of Changes*, which had 177 and 182 reviews respectively. In [batch 3](claude/batch3_reasoning.md?plain=1#L193-L198) it described a cutoff around 400 and missed *iO* with 231 reviews. The classifier scored all three above its [fixed cutoff of 0.7642](../../results/claude/stage4_final_model.json#L65). These misses fit Sonnet’s stated rules, which allowed exceptions.
+
+The other two successes the classifier caught and Sonnet missed were *Quintet* and *Solarix*. Sonnet’s [batch 2 random forest](claude/batch2_reasoning.md?plain=1#L65-L81) scored them about 0.90 and 0.62, both above 0.5. Sonnet [changed five positive calls to zero](claude/batch2_reasoning.md?plain=1#L172-L184), including those two. The other three changes prevented false alarms. Reversing all five would move Sonnet’s 300-game F1 from **0.8140 to 0.8132**. Those decisions explain two misses, but together they slightly helped F1.
+
+**Why Neon edged ahead of the Colab classifier.** They disagreed on 12 games. Neon was right on seven and the classifier on five. Two [batch 1 decisions](gemini/batch1_reasoning.md?plain=1#L1120-L1123) illustrate how small the lead was.
+
+| Game and actual outcome | Colab classifier | Neon’s initial model score and returned answer |
+|---|---|---|
+| *Employee Recycling Center* succeeded | 0.7263 fell below the cutoff, so it missed the game. | [0.1057](gemini/batch1_reasoning.md?plain=1#L821) fell below 0.36. Neon returned 1, citing the $3.99 price, 2017 release and 297 minutes of average playtime despite only 140 reviews. |
+| *Super Bomberman R* fell short | 0.8873 exceeded the cutoff, producing a false alarm. | [0.5781](gemini/batch1_reasoning.md?plain=1#L812) exceeded 0.36. Neon returned 0, citing the $39.99 price and zero recorded playtime despite 628 reviews. |
+
+If Neon had followed its [0.36 cutoff](gemini/batch1_reasoning.md?plain=1#L705) on just those two games and kept its other 298 answers, it would have found 39 successes with six false alarms. Its F1 would have tied the classifier at **0.8667**. The scores and returned labels are recorded. The reasons come from later follow-ups.
+
+**Why Neon also beat the Gemini-assisted classifier.** Neon found 40 successes against the classifier’s 37, at the cost of one extra false alarm (five against four). Neon caught four successes the Gemini-assisted classifier missed, namely *Lockheart Indigo*, *Creeper World IXE*, *myPOPGOES* and *Broken Pieces*. In the other direction, the classifier caught *A Game of Changes* and Neon missed it.
+
+[Neon promoted both *Broken Pieces* and *Hidden Paws Mystery*](gemini/batch3_reasoning.md?plain=1#L1052-L1054) despite scores below its batch 3 cutoff of 0.28. The Gemini-assisted classifier predicted zero for both. Neon caught a success on the first and made a false alarm on the second.
+
+**Reproduce the comparison** from the repository root with `uv run --offline python notebooks/05_direct_llm_cell.py`. The [script](../../notebooks/05_direct_llm_cell.py) lists all 22 games where at least one of the four methods disagreed with the others. It uses the reported scores to reverse Sonnet’s five batch 2 changes and Neon’s two batch 1 changes separately, then recalculates F1. It runs offline without retraining or altering the original answers.
+
+The comparisons explain this sample of 300 games. We cannot tell whether the same choices would help on another sample.
 
 ### Overall table
 
@@ -66,10 +92,14 @@ Both Gemini models found 37 of 45 successes on the sample. The baseline made thr
 
 Gemini predicted 45 successful games, the Claude final model 45, the Gemini final model 41, Claude in chat 41, the Gemini baseline 40 and the Claude baseline 38. Claude and Gemini gave the same answer on 284 of the 300 games (94.7%), and the two final pipelines agree on 292 of them (97.3%). Of the 45 successful games, 34 were found by both LLMs and 4 by neither.
 
-Where the LLMs and pipelines disagree on correctness:
-- Claude direct against the Claude final model: the final model was right and Claude wrong on 7 games, and the reverse on 3.
-- Gemini direct against the Gemini final model: direct Gemini was right and the Gemini pipeline wrong on 7 games, and the reverse on 5.
-- Gemini direct against Claude direct: Gemini was right and Claude wrong on 11 games, and the reverse on 5.
+Among games where two methods disagreed, the correct predictions split as follows.
+
+| First method | Second method | Only first correct | Only second correct |
+|---|---|---:|---:|
+| Colab classifier | Sonnet | 7 | 3 |
+| Colab classifier | Neon | 5 | 7 |
+| Gemini-assisted classifier | Neon | 5 | 7 |
+| Sonnet | Neon | 5 | 11 |
 
 ## Caveats
 
