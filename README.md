@@ -56,7 +56,7 @@ results/                     figures, validation checks, improvement table, comp
 scripts/build_notebooks.py       regenerates both notebooks without outputs
 scripts/build_final_notebook.py  rebuilds only the team notebook from source and saved chat records
 docs/                        course requirements PDF, Phase One report PDF, ERD
-slides.pdf                   (TODO)
+slides.pdf                   
 ```
 
 ## Phase One data preparation
