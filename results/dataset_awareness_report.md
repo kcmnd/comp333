@@ -2,7 +2,7 @@
 
 **Both chats reproduced all 47 game column names in order. Neither showed clear evidence of remembering individual games or reviews.** This small check cannot establish whether either dataset appeared in training.
 
-We asked [Claude Sonnet 5.5](../prompts/data_awareness/claude/awareness_check.md) and [Gemini 4 Neon, Deeper analysis](../prompts/data_awareness/gemini/awareness_check.md) to describe each CSV without browsing, running code or opening the files. We then supplied five game IDs and titles and five review IDs with their game IDs. Each row had five hidden fields. We checked the answers against the [raw CSVs](../data/README.md) before cleaning. These checks cover the direct prediction chats. The coding assistants were Claude Opus 5.5 and Gemini 3 Flash Preview.
+We asked [Claude Sonnet 5.5](../prompts/data_awareness/claude/awareness_check.md) and [Gemini 4 Neon, Deeper analysis](../prompts/data_awareness/gemini/awareness_check.md) to describe each CSV without browsing, running code or opening the files. We then supplied five game IDs and titles and five review IDs with their game IDs. Each row had five hidden fields. We checked the answers against the [raw CSVs](../data/README.md) before cleaning. These checks cover the direct prediction chats. Here we used Claude Sonnet 5.5 and Gemini 4 Neon Deeper analysis because not all teammates had access to the models used during pipeline creation, and we needed to split the tasks among ourselves.
 
 ## File descriptions
 
