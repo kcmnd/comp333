@@ -17,6 +17,10 @@ Each link below points into an original conversation or its text export. Ranges 
 | Testing | [Request specific errors and counts](claude/claude-transcript.txt#L2598-L2608), [review results](claude/claude-transcript.txt#L2809-L2909) | [Check prediction order, IDs and labels](gemini/transcripts/session-2026-12-13T00-45-c238ce25.jsonl#L344-L450) |
 | Reporting and verification | [Notebook, report and reproducibility checks](claude/claude-transcript.txt#L2910-L3467) | [Challenge report claims](gemini/transcripts/session-2026-12-13T00-45-c238ce25.jsonl#L452-L562), [error analysis and verification](gemini/transcripts/session-2026-12-13T00-45-c238ce25.jsonl#L723-L815) |
 
+## Dataset awareness
+
+[Claude](data_awareness/claude/awareness_check.md) and [Gemini](data_awareness/gemini/awareness_check.md) described both files and tried to complete ten rows. [Checked answers](../results/dataset_awareness_report.md)
+
 ## Direct prediction chats
 
 Both chats received 400 labeled examples and the same 300 held-out games in three batches. The [experiment notes](05_direct_llm_prediction/README.md) describe the sampling and scoring. The [Claude Sonnet 5.5](05_direct_llm_prediction/claude/README.md) and [Gemini “Deeper analysis”](05_direct_llm_prediction/gemini/README.md) records document the chat settings and prompts.

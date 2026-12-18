@@ -1,6 +1,7 @@
 # Results
 
 | File | What |
+| [Dataset awareness](dataset_awareness_report.md) | File descriptions and hidden values checked against both raw CSVs. |
 |---|---|
 | `phase1_reproduction_check.csv` | every number from the Phase One report vs. this recreation (45/46 match; the column count differs, see notebook 01) |
 | `figures/fig2_missing_values.png`, `figures/fig3_boxplots.png` | Phase One Figures 2 and 3, regenerated |
