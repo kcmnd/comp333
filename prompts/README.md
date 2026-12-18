@@ -23,7 +23,11 @@ Each link below points into an original conversation or its text export. Ranges 
 
 ## Direct prediction chats
 
-Both chats received 400 labeled examples and the same 300 held-out games in three batches. The [experiment notes](05_direct_llm_prediction/README.md) describe the sampling and scoring. The [Claude Sonnet 5.5](05_direct_llm_prediction/claude/README.md) and [Gemini “Deeper analysis”](05_direct_llm_prediction/gemini/README.md) records document the chat settings and prompts.
+We ran direct LLM prediction on Claude Sonnet 5.5 and Gemini 4 Neon Deep analysis. The reason we used different chats during direct LLM prediction and pipeline construction is because the tasks were split among our team, and different teammates have different levels of access to these models. Both chats received 400 labeled examples and the same 300 held-out games in three batches. The [experiment notes](05_direct_llm_prediction/README.md) describe the sampling and scoring. The [Claude Sonnet 5.5](05_direct_llm_prediction/claude/README.md) and [Gemini “Deeper analysis”](05_direct_llm_prediction/gemini/README.md) records document the chat settings and prompts.
+
+## Cross-critique
+
+[Claude reviewed Gemini](07_cross_critique/claude/01_critique_of_gemini.md) and [Gemini reviewed Claude](07_cross_critique/gemini/01_critique_of_claude.md). We [checked both responses](../results/cross_critique.md) against the code and experiment results.
 
 ## Reading the records
 
@@ -47,7 +51,7 @@ with path.open(encoding="utf-8") as transcript:
 PY
 ```
 
-The [Gemini session guide](gemini/transcripts/README.md) lists all four files. The [generated summaries](02_data_preparation/feature_selection/gemini/) are separate from the original CLI exchanges.
+The [Gemini session guide](gemini/transcripts/README.md) links to all four original conversation logs. Gemini also wrote separate recommendations for [feature selection](02_data_preparation/feature_selection/gemini/response_stage4.md) and [modeling](02_data_preparation/feature_selection/gemini/response_stage5.md). For the exact prompts and replies, use the conversation logs.
 
 ### Claude Code
 

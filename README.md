@@ -70,6 +70,7 @@ It also generates the exploratory figures and saves the labeled game data for Ph
 
 On the same 16,259 test games, the Claude-assisted classifier scored **0.7940 F1** and the Gemini-assisted classifier scored **0.7802 F1**. The first found 126 more successful games and made 115 more false alarms. Both gained the most from transformation.
 
+- [Cross-critique](results/cross_critique.md) checks each assistant’s criticism of the other pipeline against the code and saved results.
 - [Stage-by-stage comparison](results/llm_comparison.md) covers our requests, the assistants' proposals, the changes we made and how we checked them.
 - The [conversation index](prompts/README.md) links to the original exchanges for each stage.
 - [Improvement table](results/improvement_table.csv) gives the three preparation scores relative to the Claude pipeline's raw baseline. The [results index](results/README.md) links to both experiments.
