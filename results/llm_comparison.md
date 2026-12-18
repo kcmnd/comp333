@@ -4,7 +4,7 @@ We asked **Claude Opus 5.5** in Claude Code and **Gemini 3 Flash Preview** in Ge
 
 **What did we gain from using both?** We learned which decisions mattered in both pipelines. Transformation gave the largest improvement in each. Reducing the number of inputs worked well enough for Claude's pipeline but cost Gemini's model 0.0057 F1. That gave us a reason to compare full and reduced models before settling on a feature count. The Claude-assisted model found 126 more successes and made 115 more false alarms. Its higher F1 makes it our recommendation for Colab.
 
-We cannot assign an F1 gain to using a second assistant. The pipelines differ in several ways, and we did not run a controlled experiment on collaboration. Both used the same Phase One code. A [Gemini research session](../prompts/gemini/transcripts/README.md) also consulted Claude's work.
+We cannot assign an F1 gain to using a second assistant. The pipelines differ in several ways, and we did not run a controlled experiment on collaboration. The [cross-critique](cross_critique.md) shows what each assistant found in the other's work; it changed how we read the results, not the scores. Both used the same Phase One code. A [Gemini research session](../prompts/gemini/transcripts/README.md) also consulted Claude's work.
 
 ## Scores on the same 16,259 test games
 
@@ -94,3 +94,16 @@ Even an old review can show hours played after our March 13, 2025 cutoff. For 1,
 As a separate check, we randomly shuffled the training labels and retrained the model we built with Claude. As expected, it lost its ability to identify successful games. In all six trials, it ranked successful games above unsuccessful ones less often than we’d expect by chance. We couldn’t explain why.
 
 [Claude error counts](claude/stage5_error_breakdown.csv) · [Claude checks](claude/stage5_sanity_checks.json) · [Gemini test results](gemini/stage6_final_evaluation.json) · [Independent audit and reproduction instructions](gemini_audit.md)
+
+## 5. Cross-critique
+
+We gave each assistant the other pipeline's report in a fresh session and asked it to critique it as a skeptical reviewer: Claude Opus 5.5 reviewed Gemini's report and Gemini 3 Flash Preview reviewed Claude's. We checked every point against the repository.
+
+| | Valid and new | Already found | Wrong or overstated |
+|---|---:|---:|---:|
+| Claude on Gemini's pipeline | 8 | 4 | 5 |
+| Gemini on Claude's pipeline | 0 | 3 | 5 |
+
+Claude's critique found real problems we had not raised. The most important was that the `response_*.md` files in Gemini's prompt folder are generated summaries, not real responses. It also showed that the scaled copies add nothing to Gemini's model, which Gemini's own CV results confirm, and that the threshold was never tuned. Gemini's critique mostly repeated limitations the Claude report already discloses, and its new claims did not hold up. Both made confident mistakes, so a critique from an LLM needs the same checking as its other output. The comparison is not even: Opus 5.5 is the stronger model, and the Gemini report left more to find.
+
+[Full verdicts and evidence](cross_critique.md)

@@ -7,7 +7,9 @@ Each critic is the same model that built the other pipeline: Claude Opus 5.5 (Cl
 | Direction | Critic | Report given | Prompt and full response |
 |---|---|---|---|
 | Claude → Gemini | Claude Opus 5.5 (High), claude.ai incognito, web search off | `results/gemini/REPORT.md` | [`prompts/07_cross_critique/claude/01_critique_of_gemini.md`](../prompts/07_cross_critique/claude/01_critique_of_gemini.md) |
-| Gemini → Claude | Gemini 3 Flash Preview (TODO: interface and settings) | `results/claude/REPORT.md` | [`prompts/07_cross_critique/gemini/01_critique_of_claude.md`](../prompts/07_cross_critique/gemini/01_critique_of_claude.md) |
+| Gemini → Claude | Gemini 3 Flash Preview, Gemini CLI v0.73.0, fresh session, told not to browse, run code or open other files | `results/claude/REPORT.md` | [`prompts/07_cross_critique/gemini/01_critique_of_claude.md`](../prompts/07_cross_critique/gemini/01_critique_of_claude.md) |
+
+The two runs were not set up identically. The Gemini run was done by a different team member in Gemini CLI, which has file and web access, so its prompt adds one line telling it not to browse, run code or open other files, and the report was passed with the CLI's `@` file reference. The rest of the prompt is the same.
 
 Verdicts: ✅ valid and new · 🔁 valid, but the team had already found or handled it · ❌ wrong or overstated.
 
@@ -23,7 +25,7 @@ Verdicts: ✅ valid and new · 🔁 valid, but the team had already found or han
 | 4a | Log and scaled copies add nothing for HGB, which bins each feature by quantiles | ✅ | Gemini's own numbers confirm it: dropping the scaled copies (`mm_`, `z_`, `dec_`) gives exactly the same CV F1 for all 10 HGB settings (`results/gemini/stage5_modeling.json`, "full" vs "non_redundant"). The Claude pipeline found the same for log and scaling: 0.7755 → 0.7744 (`results/claude/stage2_transformation.csv`). |
 | 4b | Permutation importance spreads importance across near-duplicate features, so selection can drop every copy of a useful feature; this explains the Stage 4 drop | ✅ new, plausible | The scaled copies were removed before permutation (`stage4_feature_selection.py`, line 76), but raw and `log_` pairs stayed. Both copies of four features were dropped, including both playtime fields (`results/gemini/stage4_selected_features.json`). We did not rerun selection to prove this is the cause. |
 | 5a | The class-weight comparison is uncontrolled, because "Iteration 1" and "Iteration 2" differ in other settings too | ❌ | They don't: both runs are learning rate 0.05, 100 iterations, 31 leaves, and differ only in class weight (`stage5_modeling.json`). The broader point, that weighting is confounded with the 0.5 cutoff, is fair and the team's audit had already found weighting helped random forests (`results/gemini_audit.md`). |
-| 5b | The decision threshold was never tuned (precision 0.874, recall 0.705) | ✅ new | `stage6_testing.py` line 115 and `stage5_modeling.py` line 220 use `predict()`, so the default 0.5 cutoff. The Claude pipeline tuned its cutoff on cross-validation (0.764). |
+| 5b | The decision threshold was never tuned (precision 0.874, recall 0.705) | ✅ new | `stage6_testing.py` line 114 and `stage5_modeling.py` line 220 use `predict()`, so the default 0.5 cutoff. The Claude pipeline tuned its cutoff on cross-validation (0.764). |
 
 ### Suggested changes
 
@@ -66,4 +68,50 @@ It also made 5 claims that were wrong or overstated, which shows that a critique
 
 ## 2. Gemini critiques the Claude pipeline
 
-TODO: verdicts, our changes and "Did it help?", once the Gemini 3 Flash Preview response is in.
+### Main problems
+
+| # | Gemini's point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | The model is a "SteamSpy emulator": review counts, peak CCU and playtime come from the same snapshot as the label, so 0.794 measures data consistency, not predictive power | 🔁 | It quotes the Claude report's own warning (§5.4). The report already measured this (without popularity features F1 is 0.673, §5.2) and states how to read the result (§5.3). The team kept these features on purpose. |
+| 2 | The shuffled-label check gives test AUC 0.45, which points to a "negative leak" or a target-encoding problem and "invalidates the reliability of the entire pipeline" | ❌ overstated | The report flags this as an open question (§6.7). It already rules out target encoding as the cause (the tendency stays without it, mean 0.47), and default HGB scatters on both sides of 0.5 (0.45–0.58). Leakage would push AUC above 0.5, not below. It is a loose end, not evidence the pipeline is broken. |
+| 3 | Cleaning and tuning gains are within noise, the +0.002 tuning gain "is treated as a victory", and the preparation stages are "largely cosmetic" | ❌ | The report itself says cleaning and tuning are within noise (§1, §7) and never claims them as a gain. Preparation is not cosmetic: the transformation step adds +0.024 F1, and the total gain over the baseline is +0.029 with a paired 95% interval of +0.019 to +0.038 (§1). |
+| 4 | Review counts are rebuilt from the Zenodo sample, which keeps at most 100 reviews per game; this explains the misses on low-engagement games | ❌ | The review counts come from the Kaggle/SteamSpy table. "Rebuild" in §3 means rebuilding `num_reviews_total` from positive and negative counts. The report says the 100-review cap makes `rv_count` a sample size, not a popularity measure (§3). Its error analysis gives a different reason for the misses: bundles, giveaways and free downloads create owners without reviews (§5.4). |
+
+### Suggested changes
+
+| Gemini's suggestion (estimate) | Verdict | Evidence |
+|---|---|---|
+| Normalize reviews by each genre's median owners-per-review ratio (+0.010) | Not tested | The ratio uses the owner estimates, so it is a target encoding and has to be fitted out-of-fold. The developer/publisher target encoding added only +0.003 CV F1 (`results/claude/stage2_transformation.csv`, 2e → 2f), so +0.010 looks optimistic. |
+| Add discount and sale features (+0.008) | ❌ | `discount` is already a feature, kept in the final set with almost no importance (`results/claude/stage3_selected_A_all.csv`, rank 37). A one-day snapshot has no sale history. |
+| Time-based CV or weighting recent games more (+0.005) | Not tested | The report does show more misses on 2019–2024 games (§5.4), but the test set is a random split, so it is unclear this would raise test F1. |
+
+### Conclusions it would not trust
+
+| Gemini's point | Verdict | Evidence |
+|---|---|---|
+| The CV-to-test match (0.795 vs 0.794) is not proof of real-world prediction | 🔁 | Fair, and the report makes the same distinction: the match shows no overfitting to the folds, and §5.3 says A's F1 is not a measure of predicting success from game design. |
+| The final model is not better than the baseline; its gains are "a lucky random search seed" | ❌ | The gain over the baseline (+0.029, interval +0.019 to +0.038) comes mainly from transformation, not the search. Stage 4 re-validated the leading settings on a fresh CV split precisely to guard against a lucky pick (§4). |
+| The model is a "snapshot summarizer"; without popularity, F1 drops by about 0.12 | 🔁 | Correct number, but it is the report's own finding (§5.2) and its own recommendation (§7). |
+
+**Summary:** no valid points the team had not already raised, 3 that repeat the Claude report's own disclosures (proxy dependence, CV-to-test match, F1 without popularity), and 5 wrong or overstated (shuffled-label result as pipeline failure, cosmetic preparation, review counts from the 100-review sample, lucky final model, discount features). The 2 other suggestions are plausible but untested.
+
+### Our change and why (human judgment)
+
+- **No change.** Every point Gemini raised was either already disclosed in the Claude report or contradicted by it.
+- **Shuffled-label result:** stays an open question, as the report says. Gemini's target-encoding explanation was already ruled out.
+
+### Did it help?
+
+Not much, for the Claude pipeline. Gemini mostly repeated the limitations the Claude report already discloses, and presented them as discoveries. Its new claims did not hold up when checked against the report it was given: it misread where the review counts come from and said a gain with a confidence interval above zero was cosmetic.
+
+## 3. Comparing the two critiques
+
+| | Claude (Opus 5.5) on Gemini's pipeline | Gemini (3 Flash Preview) on Claude's pipeline |
+|---|---|---|
+| Valid points the team had not raised | 8 | 0 |
+| Already found or disclosed | 4 | 3 |
+| Wrong or overstated | 5 | 5 |
+
+The two directions are not a fair contest. Opus 5.5 is a stronger model than Gemini 3 Flash Preview. The Gemini report also left more to find: it reports no intervals and no ablations, while the Claude report already discloses its main weaknesses (§5, §6.7, §7). What both critiques show is that an LLM critique has to be checked: each made 5 claims that were wrong or overstated, often stated with confidence.
+
+Working with two LLMs helped in one direction. The Claude critique found real problems in the Gemini pipeline, including the simulated response files, and the Claude pipeline's own measurements settled one of its wrong guesses. The Gemini critique added nothing we had not already found.
