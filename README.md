@@ -12,7 +12,7 @@ vs. 69,071 unsuccessful games.
 | **Pipeline assistants** | Claude Opus 5.5 (Claude Code) · Gemini 3 Flash Preview (Gemini CLI) |
 | **Direct prediction chats** | Claude Sonnet 5.5 · Gemini “Deeper analysis” (Neon, High) |
 | **Colab** | [Open in Google Colab](https://colab.research.google.com/drive/1LkUGesdu5lHV8hB_ZgQxnHq_-eXYNCJb?usp=sharing) · [Notebook in this repository](notebooks/02_final_pipeline_colab.ipynb) |
-| **Slides** | `slides.pdf` (_TODO_) |
+| **Slides** | `slides.pdf` |
 | **Due** | December 18, 9:00 am |
 
 ## Data
