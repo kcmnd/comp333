@@ -1,6 +1,6 @@
 # Direct LLM prediction (stage 05)
 
-This is the part where Claude and Gemini predict the label themselves, and we compare that with the trained pipelines. We have two pipelines: the Claude pipeline (KC) and the Gemini pipeline (mrz, PR #1). The main comparison pairs each LLM with the pipeline built with the same LLM, so we look at the Claude pipeline against direct Claude, and the Gemini pipeline against direct Gemini. Everything is scored with the same metric: binary F1 on the successful class (estimated owners of at least 50,000).
+We compared the classifier built with **Claude Opus 5.5** against direct predictions from **Claude Sonnet 5.5**, and the classifier built with **Gemini 3 Flash Preview** against direct predictions from **Gemini 4 Neon (Deeper analysis)**. The trained classifiers generated the pipeline predictions. We scored all four methods on the same 300 held-out games using binary F1 for the successful class. A game qualified if the lower bound of its estimated ownership range was at least 50,000.
 
 ## What we did
 
@@ -74,7 +74,7 @@ Where the LLMs and pipelines disagree on correctness:
 ## Caveats
 
 - The sample is small. With 45 successful games, one game moves F1 by about 0.01 to 0.02, and the confidence intervals of all six model and chat results overlap a lot. Direct Gemini's lead over the Gemini pipeline is a few games, and so is the Claude pipeline's lead over direct Claude. None of the disagreement splits above is clear (sign tests give p between about 0.21 and 0.77). We can say the LLMs are in the same range as both trained pipelines on this sample. We can't say which is better.
-- Both LLMs ran code on the data. Claude's chats showed "Ran 3 or 4 commands" before the reply, and Gemini showed a "Show code" link. We didn't capture what the code was, so some of their performance may come from fitting a quick model to the 400 examples. That makes this a comparison with an LLM that is partly acting as a modeller, not only judging by reading.
+- Both chat models ran code. After the presentation we retrieved the [original commands and follow-up explanations](#how-each-model-made-its-predictions-follow-up-reasoning--code). Gemini trained classifiers in all three batches. Claude trained one in batch 2 and used review-count rules in batches 1 and 3.
 - The inputs include popularity columns (reviews, recommendations, peak players) that are strongly tied to the owners label, as the pipeline stages found. That makes the task easier for the LLMs too. For scale, the single review rule above gets 0.7579. Both LLMs are above it.
 - An LLM may recognise some games by name and remember how popular they were. We can't separate that from pattern finding here. The [dataset awareness check](../../results/dataset_awareness_report.md) looks at what each LLM already knows about the data.
 - The two LLMs did not run under equal conditions. Gemini was on a paid account with its deeper analysis model, Claude was on the Free plan with Sonnet 5.5. Claude also had its default memory setting on. Each chat was run once, so another run could give a slightly different answer.
@@ -100,7 +100,7 @@ Each file below has that follow-up and the LLM's answer. It also has the code Ge
 
 | Batch | What Gemini says it did |
 |---|---|
-| 1 | Tried six models with 10-fold cross-validation and averaged the probabilities of the top four (Random Forest, Gradient Boosting, HistGradientBoosting, L1 logistic regression). Made two manual overrides on borderline games. |
+| 1 | Tried six models with 10-fold cross-validation. The validation blend averaged Random Forest, Gradient Boosting, HistGradientBoosting and L2 logistic regression. The [test scoring code](gemini/batch1_reasoning.md?plain=1#L770-L786) used L1 logistic regression in place of L2. Gemini reported two overrides. |
 | 2 | Blended five models (logistic regression, Random Forest, Extra Trees, Gradient Boosting, HistGradientBoosting) with 5 repeats of 5-fold cross-validation. Reviewed the top candidates by hand and made judgment calls, including two manual overrides (Rhome to 0, Wilmot's Warehouse to 1). |
 | 3 | Tried seven models with 10-fold cross-validation and blended five of them. Used the threshold 0.28 as a starting point, then overrode five borderline games by hand to end up with 15 positives. |
 
@@ -112,7 +112,7 @@ Each file below has that follow-up and the LLM's answer. It also has the code Ge
 | 2 | Trained a Random Forest on 15 features with 5-fold cross-validation (out-of-fold F1 about 0.77 at a 0.5 threshold). Its final CSV did not follow that threshold: it changed five model positives to 0 by hand (Quintet, The Last Plague: Blight, Solarix, Blue Rider, Wilmot's Warehouse). |
 | 3 | Ran code only on the training file to compare medians and sweep review and peak CCU cutoffs. It read the test rows by eye and predicted 1 at roughly 400 or more total reviews, using recommendations as a cross-check and brands or studios as tie-breakers. |
 
-This fills in the caveat above about code we hadn't captured. In the direct chats the LLMs often built or applied a model of their own: Gemini in every batch and Claude in batch 2. In batches 1 and 3 Claude used review-count rules instead.
+The overrides described above are differences between a chat model’s intermediate scores and its returned predictions. We scored the predictions as returned.
 
 ## Files
 

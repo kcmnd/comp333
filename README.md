@@ -74,6 +74,7 @@ On the same 16,259 test games, the Claude-assisted classifier scored **0.7940 F1
 - [Stage-by-stage comparison](results/llm_comparison.md) covers our requests, the assistants' proposals, the changes we made and how we checked them.
 - The [conversation index](prompts/README.md) links to the original exchanges for each stage.
 - The [grading and TA verification index](prompts/README.md#grading--ta-verification-index) maps each stage to the files and line numbers that document it.
+- Run `uv run --offline python scripts/verify_preparation.py` to reproduce the [before-and-after checks](prompts/README.md#data-preparation-checks) for missing values, outliers, skewness and correlations. The [script](scripts/verify_preparation.py) requires the local Kaggle CSV and uses the saved pipeline outputs.
 - [Improvement table](results/improvement_table.csv) gives the three preparation scores relative to the Claude pipeline's raw baseline. The [results index](results/README.md) links to both experiments.
 - [Direct prediction experiment](prompts/05_direct_llm_prediction/README.md) compares the chat responses with the trained models on the same 300 held-out games. Use the [sample scores](results/pipeline_vs_direct_llm.csv) for this comparison. Only the trained models scored all 16,259 games.
 
