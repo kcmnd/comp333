@@ -8,7 +8,7 @@
 | Other settings | Google Search off, Deep Research off, Canvas off |
 | Date | Dec 13, 2026, around 5 PM ET |
 | Attached files | `train_examples.csv` and `test_batch_N.csv` in a new chat per batch |
-| Code | the UI showed a "Show code" link, so Gemini may have run code. We did not capture it. |
+| Code | The Dec 13 transcripts omitted the code. On Dec 18 we retrieved the original code and asked for explanations in the same chats ([batch 1](batch1_reasoning.md), [batch 2](batch2_reasoning.md), [batch 3](batch3_reasoning.md)). The predictions are unchanged. |
 | Chat 1 | https://gemini.google.com/app/2eedb9e79c9b594d |
 | Chat 2 | https://gemini.google.com/app/6a6038173c02fdb1 |
 | Chat 3 | https://gemini.google.com/app/00572048d2335017 |
@@ -39,7 +39,7 @@ Your CSV has 80 rows but the test batch has 100. These appids are missing: 98077
 
 ## Response summary
 
-Each reply was a single CSV block headed "Code snippet", with the `appid,success_pred` header. Replies 1 and 3 had 100 rows each. Reply 2 had 80 rows, so we sent the follow-up prompt below with the 20 missing appids, and the second reply had exactly those 20, all predicted 0. Nothing was edited by hand.
+Each reply was a single CSV block headed "Code snippet", with the `appid,success_pred` header. Replies 1 and 3 had 100 rows each. Reply 2 had 80 rows, so we sent the follow-up prompt above with the 20 missing appids, and the second reply had exactly those 20, all predicted 0. Nothing was edited by hand.
 
 | Batch | Rows | Predicted 1 | TP | FP | FN | F1 | Notes |
 |---|---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 # Direct LLM prediction (stage 05)
 
-We compared the classifier built with **Claude Opus 5.5** against direct predictions from **Claude Sonnet 5.5**, and the classifier built with **Gemini 3 Flash Preview** against direct predictions from **Gemini 4 Neon (Deeper analysis)**. The trained classifiers generated the pipeline predictions. We scored all four methods on the same 300 held-out games using binary F1 for the successful class. A game qualified if the lower bound of its estimated ownership range was at least 50,000.
+We compared the classifier built with **Claude Opus 5.5** against direct predictions from **Claude Sonnet 5.5**, and the classifier built with **Gemini 3 Flash Preview** against direct predictions from **Gemini 4 Neon (Deeper analysis)**. The trained classifiers generated the pipeline predictions. We scored both baselines, both final classifiers and both chats on the same 300 held-out games using binary F1 for the successful class. A game qualified if the lower bound of its estimated ownership range was at least 50,000.
 
 ## What we did
 
@@ -29,7 +29,7 @@ Yes, on the same test set. The Gemini pipeline's stage 6 predictions cover exact
 
 ### Matched comparison
 
-Same 300 games, 45 of them successful.
+Run `uv run --offline python notebooks/05_direct_llm_cell.py` from the repository root to compare the saved predictions on the same 300 games, 45 of them successful. The [script](../../notebooks/05_direct_llm_cell.py) prints the scores without retraining or contacting either chat.
 
 | Pair | Pipeline F1 | Direct LLM F1 | Direct minus pipeline |
 |---|---|---|---|
@@ -123,5 +123,5 @@ The overrides described above are differences between a chat model’s intermedi
 - `../../results/llm_direct_predictions_claude.csv` and `..._gemini.csv`: the 300 predictions (`appid,prediction`)
 - `../../results/pipeline_vs_direct_llm.csv`: the table above, plus the full test set rows for the trained pipelines
 - `../../results/pipeline_sample_predictions.csv`: saved baseline and final predictions for both pipelines on the 300 games
-- `../../notebooks/05_direct_llm_cell.py`: the Colab cell that rebuilds the comparison table and the matched pairs
+- [`../../notebooks/05_direct_llm_cell.py`](../../notebooks/05_direct_llm_cell.py) rebuilds the local comparison for both pipelines and both chats. The [final Colab notebook](../../notebooks/02_final_pipeline_colab.ipynb) compares the Claude-assisted pipeline with both chats.
 - [`gemini/batch*_reasoning.md`](gemini/) and [`claude/batch*_reasoning.md`](claude/): the follow-up explanations and original code runs for each batch (see the section above)

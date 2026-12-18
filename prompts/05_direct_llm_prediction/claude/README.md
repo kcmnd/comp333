@@ -8,7 +8,7 @@
 | Other settings | no web search toggle in the UI, so none was used. Memory was on (default). |
 | Date | Dec 13, 2026, around 7:40 PM ET |
 | Attached files | `train_examples.csv` and `test_batch_N.csv` in a new chat per batch |
-| Code | Claude ran code in its sandbox in all 3 chats (3 or 4 commands each). We did not capture the contents. |
+| Code | The Dec 13 transcripts omitted the commands. On Dec 18 we retrieved the original commands and asked for explanations in the same chats ([batch 1](batch1_reasoning.md), [batch 2](batch2_reasoning.md), [batch 3](batch3_reasoning.md)). The predictions are unchanged. |
 | Chat 1 | https://claude.ai/chat/6677bc93-aec4-4321-9d12-91879939010c |
 | Chat 2 | https://claude.ai/chat/3b0091ad-b706-428a-98fe-70aa5dd7ea07 |
 | Chat 3 | https://claude.ai/chat/bd12af8c-7891-4630-b9b3-c44ea71944c3 |

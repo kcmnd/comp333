@@ -1,6 +1,6 @@
 # Claude and Gemini review each other's pipelines
 
-**The reviews changed how we explain the results. Neither led to a model change or an F1 gain.** Claude flagged that Gemini used the default decision threshold. Gemini challenged whether tuning helped Claude's model. We checked the first claim in the code and the second with paired bootstrap results.
+**Both submitted classifiers and test scores are unchanged.** We [tested Claude’s cutoff suggestion](#threshold-experiment-on-geminis-training-games) after the presentation. Mean validation F1 rounded to 0.7831 with either cutoff strategy. Gemini challenged whether tuning helped Claude’s model. We checked that claim with paired bootstrap results.
 
 We gave each pipeline assistant the other pipeline's original report in a fresh session and asked for weaknesses, proposed improvements and conclusions it would question. The prompts requested estimates, so we distinguish those forecasts from measured changes. We used the pipeline models here. The [direct prediction experiment](pipeline_vs_direct_llm.csv) used different chat models.
 
@@ -25,13 +25,13 @@ Different teammates ran the two reviews. Claude received the report as an attach
 | 4a | Scaling and log copies add nothing for histogram gradient boosting (HGB). | ✅ for scaling only | All ten HGB configurations had identical scores on each fold with and without scaled copies in the [CV results](gemini/stage5_modeling.json). Both runs retained log features, so this comparison cannot isolate their effect. |
 | 4b | Permutation importance spreads importance across near-duplicate features, so selection can drop every copy of a useful feature. This could explain the Stage 4 drop. | ✅ duplicates confirmed, cause uncertain | The scaled copies were removed before permutation (`stage4_feature_selection.py`, line 76), but raw and `log_` pairs stayed. Both copies of four features were dropped, including average and median lifetime playtime (`results/gemini/stage4_selected_features.json`). We did not rerun selection to prove this is the cause. |
 | 5a | The class-weight comparison is uncontrolled, because "Iteration 1" and "Iteration 2" differ in other settings too | ❌ | Both runs use learning rate 0.05, 100 iterations and 31 leaves. Only class weight differs (`stage5_modeling.json`). The broader point, that weighting is confounded with the 0.5 cutoff, is fair and the team's audit had already found weighting helped random forests (`results/gemini_audit.md`). |
-| 5b | The decision threshold was never tuned (precision 0.874, recall 0.705) | ✅ new | `stage6_testing.py` line 115 and `stage5_modeling.py` line 220 use `predict()`, so the default 0.5 cutoff. The Claude pipeline tuned its cutoff on cross-validation (0.764). |
+| 5b | The submitted classifier used the default decision threshold (precision 0.874, recall 0.705) | ✅ new | `stage6_testing.py` line 115 and `stage5_modeling.py` line 220 use `predict()`, so the default 0.5 cutoff. The Claude pipeline tuned its cutoff on cross-validation (0.764). |
 
 ### Suggested changes
 
 | Claude's suggestion (estimate) | Verdict | Evidence |
 |---|---|---|
-| Tune the threshold on out-of-fold probabilities (+0.01) | Not tested | We would need out-of-fold probabilities from Gemini to measure the gain. Claude’s tuning result cannot establish it. |
+| Tune the threshold on out-of-fold probabilities (+0.01) | Tested after the presentation | [Mean validation F1 rose by 0.000064](#threshold-experiment-on-geminis-training-games) across five training folds. |
 | Encode tags, genres and publisher track records (+0.005 to +0.02) | Partly supported | In the Claude pipeline, categorical encodings gave the largest single gain (0.7744 → 0.7865), but target encoding added nothing (0.7903 → 0.7897) (`results/claude/stage2_transformation.csv`). |
 | Expand the search because the winner allegedly trained without early stopping | ❌ | The Gemini code retains scikit-learn’s default, which enables early stopping for datasets this size. The 200-iteration settings did not beat the winner in CV (0.7823 vs 0.7831, `stage5_modeling.json`). The test gap alone cannot establish under-training. |
 
@@ -47,9 +47,40 @@ Different teammates ran the two reviews. Claude received the report as an attach
 | Intervention #1 is mislabeled as target leakage, and the ≥50,000 bound is not stated | ✅ wording · 🔁 | Learning a category vocabulary from test data is train/test contamination, not target leakage. The shared code defines success as an owner range whose lower end is at least 50,000 (`src/steam_success/config.py`, line 33), but the Gemini report doesn't say so. |
 | The `response_*.md` files are "generated summaries", and SHA-256 hashes only show the transcripts weren't changed | 🔁 already labelled | Gemini's report says so itself (line 159). `prompts/02_data_preparation/feature_selection/gemini/response_stage4.md` is titled "Simulated Gemini Response Summary (Generated)". The real exchanges are the CLI transcripts in `prompts/gemini/transcripts/`. |
 
+### Threshold experiment on Gemini’s training games
+
+**Tuning the cutoff left mean validation F1 at 0.7831 to four decimals.** In this follow-up after the presentation, the lower cutoffs caught 242 more successful games and produced 377 more false alarms. The submitted classifier kept its 0.5 cutoff. Its [test F1 of 0.7802](gemini/stage6_final_evaluation.json) is unchanged.
+
+[Claude Opus 5.5 suggested](../prompts/07_cross_critique/claude/01_critique_of_gemini.md#L74-L77) choosing the cutoff that maximizes F1 on predictions for games held out during training. It estimated a gain of 0.01. Since we already knew the test score, we evaluated the suggestion entirely within the 65,033 training games. We excluded all [16,259 test IDs](../data/splits/test_appids.csv) before fitting or scoring.
+
+1. We used the [Gemini-assisted Stage 5 configuration](gemini/stage5_modeling.json) for every fit. The histogram-based gradient boosting classifier used all features, a learning rate of 0.05, up to 100 iterations, up to 63 leaves per tree and no class weighting.
+2. We reused the five stratified Stage 5 folds. For each outer fold, we set aside one fifth of the games for scoring. On the remaining four fifths, we ran another five-fold split to give every game a probability from a model trained without it. We picked the lowest cutoff that maximized F1 across those inner predictions.
+3. We refit the classifier on all four fifths and applied both cutoffs to the **same probabilities** on the untouched outer fold. Both split levels used seed 42. Each fit learned missing-value fills, outlier limits, scaling and category encodings from its own training rows.
+
+| Outer fold | Games | Chosen cutoff | F1 at 0.5 | F1 at chosen cutoff | Change |
+|---|---:|---:|---:|---:|---:|
+| 1 | 13,007 | 0.436671 | 0.789939 | 0.784892 | −0.005048 |
+| 2 | 13,007 | 0.404141 | 0.775959 | 0.777208 | +0.001248 |
+| 3 | 13,007 | 0.429057 | 0.786130 | 0.784735 | −0.001395 |
+| 4 | 13,006 | 0.384193 | 0.774194 | 0.776745 | +0.002552 |
+| 5 | 13,006 | 0.480361 | 0.789165 | 0.792129 | +0.002964 |
+| **Mean** | | | **0.783078** | **0.783142** | **+0.000064** |
+
+We used mean fold F1 because [Stage 5](../src/steam_success/gemini/stage5_modeling.py#L145-L181) ranked models that way. The five default scores reproduce the saved fold scores to six decimals. Changes use unrounded scores.
+
+Combining the predictions first and computing F1 once gives a slightly different result. Of 9,777 successful games, the default caught 7,014 with 1,122 false alarms (pooled F1 **0.783118**). Tuning caught 7,256 with 1,499 false alarms (pooled F1 **0.783078**). The tiny difference changes sign between the two summaries. Neither supports the estimated 0.01 gain. Stage 5 had already used these training games to choose the classifier, so this comparison isolates the cutoff decision for that configuration. It cannot establish an overall benefit from using two assistants.
+
+Run the [experiment script](../scripts/gemini_threshold.py) from the repository root with dependencies installed and both [raw CSVs](../data/README.md) in place.
+
+```bash
+uv run --offline python scripts/gemini_threshold.py
+```
+
+The script fits 30 models, prints the fold scores and pooled counts, and writes no results files. If inputs are missing, it prints download or restore instructions and exits without fetching anything.
+
 ### What we decided
 
-We kept the model selected by cross-validation. Choosing a cutoff because it improves the known test score would bias the evaluation. If we revisit the threshold, we would tune it on training folds. We also checked the [prompt index](../prompts/README.md), which links separately to Gemini’s written recommendations and original conversation logs. We use the transcripts as evidence of what Gemini said.
+We kept the Stage 5 classifier and the default cutoff because tuning yielded no meaningful F1 gain. We also checked the [prompt index](../prompts/README.md), which links separately to Gemini’s written recommendations and original conversation logs. We use the transcripts as evidence of what Gemini said.
 
 ## 2. Gemini critiques the Claude pipeline
 

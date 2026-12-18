@@ -2,7 +2,8 @@
 # ## 4b. Direct LLM prediction vs the trained pipelines (same 300-game test sample, same metric)
 # Claude and Gemini each predicted 300 games from the fixed test set directly (3 chats of 100, with 400 labelled train games attached).
 # Both pipelines (baseline and final) are scored on the same 300 appids.
-# Matched comparisons: Claude pipeline vs direct Claude, Gemini pipeline vs direct Gemini.
+# Claude Opus 5.5 and Gemini 3 Flash Preview helped build the classifiers.
+# Claude Sonnet 5.5 and Gemini 4 Neon supplied the direct predictions.
 # Missing or invalid LLM rows would count as wrong.
 # Files used: prompts/05_direct_llm_prediction/inputs/ (labels, train examples, test batches), results/llm_direct_predictions_*.csv,
 # results/pipeline_sample_predictions.csv (saved test predictions of the pipelines on the sample).
@@ -96,14 +97,17 @@ pd.set_option("display.width", 220); pd.set_option("display.max_columns", 20)
 print("Same 300 test games (45 successful), binary F1 on the successful class")
 show(pd.DataFrame(rows))
 
-# 5) matched comparisons: each LLM against the pipeline built with the same LLM
+# 5) Compare each final classifier with the direct chat from the same model family.
 matched = []
-for llm, model in [("claude", "Claude pipeline, final (HGB)"), ("gemini", "Gemini pipeline, final (HGB)")]:
+for llm, model, assistant, chat in [
+    ("claude", "Claude pipeline, final (HGB)", "Claude Opus 5.5", "Claude Sonnet 5.5"),
+    ("gemini", "Gemini pipeline, final (HGB)", "Gemini 3 Flash Preview", "Gemini 4 Neon"),
+]:
     mp = table_row(model, truth.success, pipe[model])
     lp = table_row(f"{llm.capitalize()}, direct LLM", truth.success, llm_pred[llm][0])
-    matched.append({"pair": llm.capitalize(), "pipeline_f1": mp["f1"], "direct_llm_f1": lp["f1"],
+    matched.append({"pipeline_assistant": assistant, "direct_chat": chat, "pipeline_f1": mp["f1"], "direct_llm_f1": lp["f1"],
                     "llm_minus_pipeline": round(lp["f1"] - mp["f1"], 4), "pipeline_ci95": mp["f1_ci95"], "direct_llm_ci95": lp["f1_ci95"]})
-print("\nMatched: pipeline vs direct prediction by the same LLM")
+print("\nFinal HGB classifier vs direct chat on the same 300 games")
 show(pd.DataFrame(matched))
 
 # 6) optional: the full 16,259-game test set, only possible for the trained pipelines
