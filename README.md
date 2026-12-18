@@ -78,7 +78,7 @@ On the same 16,259 test games, the Claude-assisted classifier scored **0.7940 F1
 ### Submission checklist
 
 - [x] Run the final pipeline in Colab and compare the baseline, final model and saved chat predictions on the same 300 games.
-- [ ] Dataset-awareness check (does each LLM already know the dataset?) + verification process
+- [x] [Dataset-awareness check for both direct chats](results/dataset_awareness_report.md) and [pipeline verification](results/llm_comparison.md)
 - [ ] Confirm the instructor and TAs have view access to the Colab notebook.
 - [ ] Slides (~8 slides, 10 min), exported to `slides.pdf`
 
